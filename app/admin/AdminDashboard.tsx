@@ -1,0 +1,327 @@
+"use client";
+
+import { useState, useEffect, useTransition } from "react";
+import { signOut } from "next-auth/react";
+import type { Video, Post } from "@/util/database";
+import {
+  getVideos,
+  createVideo,
+  deleteVideo,
+  retryVideo,
+  publishPost,
+  unpublishPost,
+} from "@/util/videoActions";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, LogOut, Trash2, RotateCw, Eye, Upload, CircleOff } from "lucide-react";
+
+interface VideoWithPost extends Video {
+  post?: Post;
+}
+
+export default function AdminDashboard() {
+  const [videos, setVideos] = useState<VideoWithPost[]>([]);
+  const [_isPending, startTransition] = useTransition();
+  const [loading, setLoading] = useState(true);
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [content, setContent] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetchVideos();
+    const interval = setInterval(fetchVideos, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  async function fetchVideos() {
+    try {
+      const data = await getVideos();
+      setVideos(data);
+    } catch (err) {
+      console.error("Error fetching videos:", err);
+      if (err instanceof Error && err.message === "Unauthorized") {
+        window.location.href = "/admin/login";
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      await createVideo(youtubeUrl, content);
+      setYoutubeUrl("");
+      setContent("");
+      fetchVideos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create video");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePublish(postId: number) {
+    startTransition(async () => {
+      try {
+        await publishPost(postId);
+        fetchVideos();
+      } catch (err) {
+        console.error("Error publishing post:", err);
+      }
+    });
+  }
+
+  async function handleUnpublish(postId: number) {
+    startTransition(async () => {
+      try {
+        await unpublishPost(postId);
+        fetchVideos();
+      } catch (err) {
+        console.error("Error unpublishing post:", err);
+      }
+    });
+  }
+
+  async function handleRetry(videoId: number) {
+    startTransition(async () => {
+      try {
+        await retryVideo(videoId);
+        fetchVideos();
+      } catch (err) {
+        console.error("Error retrying video:", err);
+      }
+    });
+  }
+
+  async function handleDelete(videoId: number) {
+    if (!confirm("Are you sure you want to delete this video? This action cannot be undone.")) {
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        await deleteVideo(videoId);
+        fetchVideos();
+      } catch (err) {
+        console.error("Error deleting video:", err);
+      }
+    });
+  }
+
+  async function handleLogout() {
+    await signOut({ callbackUrl: "/admin/login" });
+  }
+
+  function getStatusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
+    const variants = {
+      pending: "secondary" as const,
+      downloading: "default" as const,
+      processing: "outline" as const,
+      ready: "default" as const,
+      error: "destructive" as const,
+    };
+    return variants[status as keyof typeof variants] || "secondary";
+  }
+
+  return (
+    <div className="min-h-screen p-8">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <h1 className="text-4xl font-bold">Admin Dashboard</h1>
+          <Button onClick={handleLogout} variant="outline">
+            <LogOut className="mr-2 h-4 w-4" />
+            Logout
+          </Button>
+        </div>
+
+        {/* Add Video Form */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle>Add New Video</CardTitle>
+            <CardDescription>Download and publish a YouTube video to the fediverse</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="youtubeUrl">YouTube URL</Label>
+                <Input
+                  type="url"
+                  id="youtubeUrl"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="content">Post Content (optional)</Label>
+                <Textarea
+                  id="content"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Check out this amazing video..."
+                  rows={3}
+                />
+              </div>
+
+              {error && (
+                <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg">
+                  {error}
+                </div>
+              )}
+
+              <Button type="submit" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  "Add Video"
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Videos List */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Videos</CardTitle>
+            <CardDescription>Manage your video posts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="text-center py-8 flex items-center justify-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading...
+              </div>
+            ) : videos.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No videos yet. Add your first video above!
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {videos.map((video) => (
+                  <Card key={video.id} className="relative overflow-hidden">
+                    {video.status === "downloading" && (
+                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-secondary">
+                        <div className="h-full bg-primary animate-progress-bar" />
+                      </div>
+                    )}
+                    <CardContent className="p-4">
+                      <div className="flex gap-4">
+                        {video.thumbnail_url && (
+                          <img
+                            src={video.thumbnail_url}
+                            alt={video.title}
+                            className="w-40 h-24 object-cover rounded"
+                          />
+                        )}
+                        <div className="flex-1">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-bold text-lg">{video.title}</h3>
+                              <p className="text-sm text-muted-foreground truncate">{video.youtube_url}</p>
+                            </div>
+                            <Badge variant={getStatusVariant(video.status)}>
+                              {video.status}
+                            </Badge>
+                          </div>
+
+                          {video.description && (
+                            <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
+                              {video.description}
+                            </p>
+                          )}
+
+                          {video.error_message && (
+                            <div className="text-sm text-destructive mb-2">
+                              Error: {video.error_message}
+                            </div>
+                          )}
+
+                          <div className="flex gap-2 mt-3">
+                            {video.status === "error" && (
+                              <Button
+                                onClick={() => handleRetry(video.id)}
+                                variant="default"
+                                size="sm"
+                              >
+                                <RotateCw className="mr-2 h-4 w-4" />
+                                Retry
+                              </Button>
+                            )}
+                            {video.status === "ready" && video.post && (
+                              <>
+                                {video.post.is_published ? (
+                                  <>
+                                    <Button
+                                      onClick={() => handleUnpublish(video.post!.id)}
+                                      variant="secondary"
+                                      size="sm"
+                                    >
+                                      <CircleOff className="mr-2 h-4 w-4" />
+                                      Unpublish
+                                    </Button>
+                                    <Button
+                                      asChild
+                                      variant="outline"
+                                      size="sm"
+                                    >
+                                      <a
+                                        href={`/video/${video.id}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                      >
+                                        <Eye className="mr-2 h-4 w-4" />
+                                        View Post
+                                      </a>
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    onClick={() => handlePublish(video.post!.id)}
+                                    variant="default"
+                                    size="sm"
+                                  >
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    Publish
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                            <Button
+                              onClick={() => handleDelete(video.id)}
+                              variant="destructive"
+                              size="sm"
+                              className="ml-auto"
+                              title="Delete this video"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

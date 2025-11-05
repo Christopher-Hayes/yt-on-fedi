@@ -1,0 +1,245 @@
+"use server";
+
+import { auth } from "@/auth";
+import {
+  videoQueries,
+  postQueries,
+  type Video,
+  type Post,
+} from "@/util/database";
+import {
+  extractYouTubeId,
+  isValidYouTubeUrl,
+  fetchVideoMetadata,
+  downloadVideo,
+} from "@/util/videoDownloader";
+import fs from "node:fs";
+import path from "node:path";
+import { revalidatePath } from "next/cache";
+
+interface VideoWithPost extends Video {
+  post?: Post;
+}
+
+/**
+ * Check if user is authenticated (required for all video actions)
+ */
+async function requireAuth() {
+  const session = await auth();
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+}
+
+/**
+ * Get all videos with their associated posts
+ */
+export async function getVideos(): Promise<VideoWithPost[]> {
+  await requireAuth();
+
+  try {
+    const videos = videoQueries.getAll.all() as Video[];
+
+    // For each video, get associated post if exists
+    const videosWithPosts = videos.map((video) => {
+      const post = postQueries.getByVideoId.get(video.id) as Post | undefined;
+      return { ...video, post };
+    });
+
+    return videosWithPosts;
+  } catch (error) {
+    console.error("Error fetching videos:", error);
+    throw new Error("Failed to fetch videos");
+  }
+}
+
+/**
+ * Create a new video from YouTube URL
+ */
+export async function createVideo(youtubeUrl: string, content?: string) {
+  await requireAuth();
+
+  if (!youtubeUrl) {
+    throw new Error("YouTube URL is required");
+  }
+
+  if (!isValidYouTubeUrl(youtubeUrl)) {
+    throw new Error("Invalid YouTube URL");
+  }
+
+  const youtubeId = extractYouTubeId(youtubeUrl);
+  if (!youtubeId) {
+    throw new Error("Could not extract YouTube ID");
+  }
+
+  // Check if video already exists
+  const existing = videoQueries.getByYoutubeId.get(youtubeId);
+  if (existing) {
+    throw new Error("Video already exists");
+  }
+
+  // Create video record
+  const result = videoQueries.create.run(
+    youtubeUrl,
+    youtubeId,
+    "Processing...", // title will be updated after metadata fetch
+    null, // description
+    null, // thumbnail
+    null, // duration
+    "pending",
+  );
+
+  const videoId = Number(result.lastInsertRowid);
+  const video = videoQueries.getById.get(videoId) as Video;
+
+  // Create associated post
+  const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
+  const apId = `https://${serverDomain}/video/${videoId}`;
+  const apUrl = apId;
+
+  postQueries.create.run(
+    videoId,
+    content || `Check out this video: ${video.title}`,
+    apId,
+    apUrl,
+  );
+
+  // Start video processing in background (don't await)
+  processVideoBackground(videoId, youtubeUrl).catch((error) => {
+    console.error(`Background processing failed for video ${videoId}:`, error);
+  });
+
+  revalidatePath("/admin");
+  return { video, message: "Video processing started" };
+}
+
+/**
+ * Background video processing (separated to avoid blocking)
+ */
+async function processVideoBackground(videoId: number, youtubeUrl: string) {
+  try {
+    // Mark as processing
+    videoQueries.updateStatus.run("processing", null, videoId);
+    revalidatePath("/admin");
+
+    // Fetch metadata first
+    const metadata = await fetchVideoMetadata(youtubeUrl);
+
+    // Update video with metadata
+    videoQueries.updateMetadata.run(
+      metadata.title,
+      metadata.description,
+      metadata.thumbnail,
+      metadata.duration,
+      videoId,
+    );
+    revalidatePath("/admin");
+
+    // Start download
+    await downloadVideo(
+      videoId,
+      youtubeUrl,
+      metadata.youtubeId || String(videoId),
+    );
+    revalidatePath("/admin");
+  } catch (error) {
+    console.error(`Error processing video ${videoId}:`, error);
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
+    videoQueries.updateStatus.run("error", errorMessage, videoId);
+    revalidatePath("/admin");
+  }
+}
+
+/**
+ * Delete a video and its associated files
+ */
+export async function deleteVideo(videoId: number) {
+  await requireAuth();
+
+  const video = videoQueries.getById.get(videoId) as Video | undefined;
+
+  if (!video) {
+    throw new Error("Video not found");
+  }
+
+  // Delete the video file if it exists
+  if (video.file_path) {
+    const videoPath = path.join(process.cwd(), video.file_path);
+    try {
+      if (fs.existsSync(videoPath)) {
+        fs.unlinkSync(videoPath);
+        console.log(`Deleted video file: ${videoPath}`);
+      }
+    } catch (error) {
+      console.error(`Error deleting video file: ${videoPath}`, error);
+      // Continue with database deletion even if file deletion fails
+    }
+  }
+
+  // Delete from database (will cascade to posts due to foreign key)
+  videoQueries.delete.run(videoId);
+
+  revalidatePath("/admin");
+  return { message: "Video deleted successfully", videoId };
+}
+
+/**
+ * Retry processing a failed video
+ */
+export async function retryVideo(videoId: number) {
+  await requireAuth();
+
+  const video = videoQueries.getById.get(videoId) as Video | undefined;
+
+  if (!video) {
+    throw new Error("Video not found");
+  }
+
+  // Reset video to pending
+  videoQueries.resetToPending.run(videoId);
+
+  // Start video processing in background (don't await)
+  processVideoBackground(videoId, video.youtube_url).catch((error) => {
+    console.error(`Background processing failed for video ${videoId}:`, error);
+  });
+
+  revalidatePath("/admin");
+  return { message: "Video processing restarted", videoId };
+}
+
+/**
+ * Publish a post (make it visible in the feed)
+ */
+export async function publishPost(postId: number) {
+  await requireAuth();
+
+  const post = postQueries.getById.get(postId);
+  if (!post) {
+    throw new Error("Post not found");
+  }
+
+  postQueries.publish.run(postId);
+
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { message: "Post published successfully", postId };
+}
+
+/**
+ * Unpublish a post (hide it from the feed)
+ */
+export async function unpublishPost(postId: number) {
+  await requireAuth();
+
+  const post = postQueries.getById.get(postId);
+  if (!post) {
+    throw new Error("Post not found");
+  }
+
+  postQueries.unpublish.run(postId);
+
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { message: "Post unpublished successfully", postId };
+}

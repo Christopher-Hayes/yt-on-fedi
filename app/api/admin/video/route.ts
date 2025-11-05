@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { videoQueries, postQueries, type Video } from "@/util/database";
+import {
+  extractYouTubeId,
+  isValidYouTubeUrl,
+  processVideo,
+} from "@/util/videoDownloader";
+
+// GET - List all videos
+export async function GET() {
+  const session = await auth();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const videos = videoQueries.getAll.all() as Video[];
+
+    // For each video, get associated post if exists
+    const videosWithPosts = videos.map((video) => {
+      const post = postQueries.getByVideoId.get(video.id);
+      return { ...video, post };
+    });
+
+    return NextResponse.json({ videos: videosWithPosts });
+  } catch (error) {
+    console.error("Error fetching videos:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
+// POST - Create new video from YouTube URL
+export async function POST(request: NextRequest) {
+  const session = await auth();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { youtubeUrl, content } = await request.json();
+
+    if (!youtubeUrl) {
+      return NextResponse.json(
+        { error: "YouTube URL is required" },
+        { status: 400 },
+      );
+    }
+
+    if (!isValidYouTubeUrl(youtubeUrl)) {
+      return NextResponse.json(
+        { error: "Invalid YouTube URL" },
+        { status: 400 },
+      );
+    }
+
+    const youtubeId = extractYouTubeId(youtubeUrl);
+    if (!youtubeId) {
+      return NextResponse.json(
+        { error: "Could not extract YouTube ID" },
+        { status: 400 },
+      );
+    }
+
+    // Check if video already exists
+    const existing = videoQueries.getByYoutubeId.get(youtubeId);
+    if (existing) {
+      return NextResponse.json(
+        { error: "Video already exists", video: existing },
+        { status: 409 },
+      );
+    }
+
+    // Create video record
+    const result = videoQueries.create.run(
+      youtubeUrl,
+      youtubeId,
+      "Processing...", // title will be updated after metadata fetch
+      null, // description
+      null, // thumbnail
+      null, // duration
+      "pending",
+    );
+
+    const videoId = Number(result.lastInsertRowid);
+    const video = videoQueries.getById.get(videoId) as Video;
+
+    // Create associated post
+    const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
+    const apId = `https://${serverDomain}/video/${videoId}`;
+    const apUrl = apId;
+
+    postQueries.create.run(
+      videoId,
+      content || `Check out this video: ${video.title}`,
+      apId,
+      apUrl,
+    );
+
+    // Start video processing in background (don't await)
+    processVideo(videoId, youtubeUrl).catch((error) => {
+      console.error(
+        `Background processing failed for video ${videoId}:`,
+        error,
+      );
+    });
+
+    return NextResponse.json({ video, message: "Video processing started" });
+  } catch (error) {
+    console.error("Error creating video:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
