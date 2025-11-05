@@ -20,7 +20,7 @@ export default async function Home() {
             {user?.bio || "YouTube videos on the fediverse"}
           </p>
           {user && (
-            <Button asChild size="lg">
+            <Button asChild size="lg" variant="default">
               <Link href={`/users/${user.username}`}>
                 View Profile
               </Link>
@@ -40,10 +40,10 @@ export default async function Home() {
             {publishedPosts.map((row) => {
               const data = row as Record<string, string | number | null>;
               return (
-                <Card key={data.id as number} className="overflow-hidden hover:shadow-lg transition-shadow group">
+                <Card key={data.id as number} className="overflow-hidden hover:shadow-lg hover:shadow-primary/20 hover:border-primary/50 transition-all group">
                   <Link href={`/video/${data.video_id}`}>
                     {data.thumbnail_url && (
-                      <div className="aspect-video overflow-hidden">
+                      <div className="aspect-video overflow-hidden bg-secondary">
                         <img
                           src={data.thumbnail_url as string}
                           alt={data.title as string}

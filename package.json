@@ -19,6 +19,7 @@
     "@svgr/webpack": "^8.1.0",
     "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "^7.6.13",
+    "@vidstack/react": "^1.12.13",
     "bcrypt": "^6.0.0",
     "bcrypt-ts": "^7.1.0",
     "better-sqlite3": "^12.4.1",

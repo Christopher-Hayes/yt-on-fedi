@@ -144,7 +144,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Add Video Form */}
-        <Card className="mb-8">
+        <Card className="mb-8 border-border">
           <CardHeader>
             <CardTitle>Add New Video</CardTitle>
             <CardDescription>Download and publish a YouTube video to the fediverse</CardDescription>
@@ -159,6 +159,7 @@ export default function AdminDashboard() {
                   value={youtubeUrl}
                   onChange={(e) => setYoutubeUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
+                  className="bg-background border-border"
                   required
                 />
               </div>
@@ -170,6 +171,7 @@ export default function AdminDashboard() {
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Check out this amazing video..."
+                  className="bg-background border-border"
                   rows={3}
                 />
               </div>
@@ -180,7 +182,7 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={submitting} variant="default">
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -195,7 +197,7 @@ export default function AdminDashboard() {
         </Card>
 
         {/* Videos List */}
-        <Card>
+        <Card className="border-border">
           <CardHeader>
             <CardTitle>Videos</CardTitle>
             <CardDescription>Manage your video posts</CardDescription>
@@ -213,10 +215,13 @@ export default function AdminDashboard() {
             ) : (
               <div className="space-y-4">
                 {videos.map((video) => (
-                  <Card key={video.id} className="relative overflow-hidden">
+                  <Card key={video.id} className="relative overflow-hidden border-border hover:border-primary/50 transition-colors">
                     {video.status === "downloading" && (
                       <div className="absolute bottom-0 left-0 right-0 h-1 bg-secondary">
-                        <div className="h-full bg-primary animate-progress-bar" />
+                        <div
+                          className="h-full bg-primary transition-all duration-300"
+                          style={{ width: `${video.download_progress ?? 0}%` }}
+                        />
                       </div>
                     )}
                     <CardContent className="p-4">
@@ -225,7 +230,7 @@ export default function AdminDashboard() {
                           <img
                             src={video.thumbnail_url}
                             alt={video.title}
-                            className="w-40 h-24 object-cover rounded"
+                            className="w-40 h-24 object-cover rounded bg-secondary"
                           />
                         )}
                         <div className="flex-1">
@@ -233,6 +238,11 @@ export default function AdminDashboard() {
                             <div className="flex-1 min-w-0">
                               <h3 className="font-bold text-lg">{video.title}</h3>
                               <p className="text-sm text-muted-foreground truncate">{video.youtube_url}</p>
+                              {video.status === "downloading" && video.download_progress != null && (
+                                <p className="text-xs text-primary font-medium mt-1">
+                                  Downloading: {video.download_progress}%
+                                </p>
+                              )}
                             </div>
                             <Badge variant={getStatusVariant(video.status)}>
                               {video.status}

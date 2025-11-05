@@ -4,6 +4,8 @@
 
 Basic Fediverse Reader is a simple reader application for viewing posts and profiles from the fediverse (ActivityPub network). Built with Next.js, React, TypeScript, and Tailwind CSS, it uses Fedify for ActivityPub protocol integration. The app allows users to input either fediverse post URLs or profile URLs, automatically detecting the type and displaying posts with rich formatting, hashtag highlighting, custom emoji support, and author information, or showing user profiles with recent posts. This is a personal learning project demonstrating ActivityPub integration and is not considered production-ready.
 
+Vidstack docs: https://vidstack.io/docs/player/components/core/player/?styling=tailwind-css
+
 ## Technology Stack
 
 ### Core Framework

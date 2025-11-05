@@ -1,28 +1,40 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background-darker: #e4e4cbff;
-  --background-lighter: #fcfcf1;
-  --foreground-muted: #77776a;
-  --highlight: #faff6998;
+  /* Dark theme optimized for video watching */
+  --background-darker: #0f0f0f;
+  --background-lighter: #1a1a1a;
+  --foreground-muted: #aaaaaa;
+  --highlight: #ff0000;
+  --text: #ffffff;
+  --text-muted: #aaaaaa;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background-darker: #e4e4cbff;
-    --background-lighter: #fcfcf1;
-    --foreground-muted: #77776a;
-    --highlight: #faff6998;
+    --background-darker: #0f0f0f;
+    --background-lighter: #1a1a1a;
+    --foreground-muted: #aaaaaa;
+    --highlight: #ff0000;
+    --text: #ffffff;
+    --text-muted: #aaaaaa;
   }
 }
 
 body {
-  font-family: OpenComicFont, Arial, Helvetica, sans-serif;
-  letter-spacing: 0.8px;
+  font-family:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
+    "Ubuntu", "Cantarell", sans-serif;
+  letter-spacing: -0.01em;
+  background-color: var(--background-darker);
+  color: var(--text);
   ::selection {
     background: var(--highlight);
+    color: white;
   }
 }
 
@@ -168,65 +180,61 @@ h3 .inline-emoji {
   animation: progressBar 2s ease-in-out infinite;
 }
 
-/*
----break---
-*/
-
 @layer base {
   :root {
-    /* Cream/yellow theme - matching original #fafade background */
-    --background: 52 57% 92%; /* #fafade */
-    --foreground: 60 2% 7%; /* #111110 */
-    --card: 60 64% 97%; /* #fcfcf1 - lighter cream */
-    --card-foreground: 60 2% 7%;
-    --popover: 60 64% 97%;
-    --popover-foreground: 60 2% 7%;
-    --primary: 45 100% 51%; /* Amber/yellow accent */
-    --primary-foreground: 60 2% 7%;
-    --secondary: 52 30% 88%; /* #e4e4cb - darker cream */
-    --secondary-foreground: 60 2% 7%;
-    --muted: 52 30% 88%;
-    --muted-foreground: 47 12% 44%; /* #77776a */
-    --accent: 48 100% 67%; /* #faff69 - highlight yellow */
-    --accent-foreground: 60 2% 7%;
+    /* Dark theme optimized for video watching - YouTube/Netflix inspired */
+    --background: 0 0% 6%; /* #0f0f0f - Deep black */
+    --foreground: 0 0% 100%; /* #ffffff - Pure white text */
+    --card: 0 0% 10%; /* #1a1a1a - Slightly lighter than background */
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 0 100% 50%; /* #ff0000 - YouTube red */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 15%; /* #262626 - Dark gray */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 67%; /* #aaaaaa - Gray text */
+    --accent: 0 100% 50%; /* #ff0000 - Red accent */
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 52 30% 85%; /* Slightly darker than secondary */
-    --input: 52 30% 88%;
-    --ring: 45 100% 51%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    --border: 0 0% 20%; /* #333333 - Subtle borders */
+    --input: 0 0% 15%;
+    --ring: 0 100% 50%;
+    --chart-1: 0 100% 50%;
+    --chart-2: 120 60% 45%;
+    --chart-3: 210 70% 50%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 30 80% 55%;
     --radius: 0.5rem;
   }
   .dark {
-    /* Keep same cream theme for dark mode to maintain consistent aesthetic */
-    --background: 52 57% 92%;
-    --foreground: 60 2% 7%;
-    --card: 60 64% 97%;
-    --card-foreground: 60 2% 7%;
-    --popover: 60 64% 97%;
-    --popover-foreground: 60 2% 7%;
-    --primary: 45 100% 51%;
-    --primary-foreground: 60 2% 7%;
-    --secondary: 52 30% 88%;
-    --secondary-foreground: 60 2% 7%;
-    --muted: 52 30% 88%;
-    --muted-foreground: 47 12% 44%;
-    --accent: 48 100% 67%;
-    --accent-foreground: 60 2% 7%;
+    /* Same dark theme - always dark mode for video app */
+    --background: 0 0% 6%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 0 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 67%;
+    --accent: 0 100% 50%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 52 30% 85%;
-    --input: 52 30% 88%;
-    --ring: 45 100% 51%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
+    --border: 0 0% 20%;
+    --input: 0 0% 15%;
+    --ring: 0 100% 50%;
+    --chart-1: 0 100% 50%;
+    --chart-2: 120 60% 45%;
+    --chart-3: 210 70% 50%;
     --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    --chart-5: 30 80% 55%;
   }
 }
 
@@ -241,4 +249,22 @@ h3 .inline-emoji {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* Video player caption styling */
+.vds-captions {
+  text-align: center;
+  font-size: 2rem;
+  line-height: 1.4;
+}
+
+.vds-captions [data-part="cue"] {
+  display: inline-block;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  padding: 0.4rem 1rem 0.5rem;
+  border-radius: 0.5rem;
+  color: white;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }

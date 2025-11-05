@@ -45,33 +45,33 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   return (
     <div className="min-h-screen p-8">
       <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
+        <div className="bg-card border border-border rounded-lg shadow-lg p-8 mb-8">
           <h1 className="text-4xl font-bold mb-2">{user.display_name}</h1>
-          <p className="text-xl text-gray-600 mb-4">@{user.username}</p>
+          <p className="text-xl text-muted-foreground mb-4">@{user.username}</p>
           {user.bio && <p className="text-lg">{user.bio}</p>}
         </div>
 
-        <div className="bg-white rounded-lg shadow-lg p-8">
+        <div className="bg-card border border-border rounded-lg shadow-lg p-8">
           <h2 className="text-2xl font-bold mb-6">Published Videos</h2>
           {publishedPosts.length === 0 ? (
-            <p className="text-gray-600">No videos published yet.</p>
+            <p className="text-muted-foreground">No videos published yet.</p>
           ) : (
             <div className="grid gap-6">
               {publishedPosts.map((post) => (
                 <div
                   key={post.id}
-                  className="border rounded-lg p-6 hover:shadow-md transition-shadow"
+                  className="border border-border rounded-lg p-6 hover:shadow-md hover:border-primary/50 transition-all"
                 >
                   <h3 className="text-xl font-semibold mb-2">{post.title}</h3>
-                  <p className="text-gray-700 mb-4">{post.content}</p>
-                  <div className="flex justify-between items-center text-sm text-gray-500">
+                  <p className="mb-4">{post.content}</p>
+                  <div className="flex justify-between items-center text-sm text-muted-foreground">
                     <span>
                       Published:{" "}
                       {new Date(post.published_at || "").toLocaleDateString()}
                     </span>
                     <a
                       href={`/video/${post.video_id}`}
-                      className="text-blue-600 hover:underline"
+                      className="text-primary hover:underline"
                     >
                       Watch Video →
                     </a>

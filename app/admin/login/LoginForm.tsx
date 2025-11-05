@@ -40,7 +40,7 @@ export default function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="w-full max-w-md border-border">
       <CardHeader>
         <CardTitle>Admin Login</CardTitle>
         <CardDescription>Enter your password to access the admin dashboard</CardDescription>
@@ -54,6 +54,7 @@ export default function LoginForm() {
               id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className="bg-background border-border"
               required
               autoFocus
             />
@@ -65,7 +66,7 @@ export default function LoginForm() {
             </div>
           )}
 
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" disabled={loading} className="w-full" variant="default">
             {loading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

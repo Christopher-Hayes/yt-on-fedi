@@ -1,11 +1,5 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
-
-const openComicFont = localFont({
-  src: "./fonts/OpenComicFont.woff2",
-  variable: "--font-open-comic",
-});
 
 export const metadata: Metadata = {
   title: "Fediverse Reader",
@@ -19,7 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${openComicFont.variable} antialiased`}>
+      <body className="antialiased">
         {children}
         {/* This is the only way to get clip-path working with a SVG. Both direct URLs and @svgr/webpack imports do not work. */}
         <svg width="0" height="0">

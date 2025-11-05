@@ -86,26 +86,29 @@ export async function createVideo(youtubeUrl: string, content?: string) {
     null, // description
     null, // thumbnail
     null, // duration
+    null, // uploader
+    null, // channel
+    null, // upload_date
     "pending",
   );
 
   const videoId = Number(result.lastInsertRowid);
   const video = videoQueries.getById.get(videoId) as Video;
 
-  // Create associated post
+  // Create associated post with empty content initially (will be updated with video title)
   const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
   const apId = `https://${serverDomain}/video/${videoId}`;
   const apUrl = apId;
 
   postQueries.create.run(
     videoId,
-    content || `Check out this video: ${video.title}`,
+    content || "", // Use custom content or empty string
     apId,
     apUrl,
   );
 
   // Start video processing in background (don't await)
-  processVideoBackground(videoId, youtubeUrl).catch((error) => {
+  processVideoBackground(videoId, youtubeUrl, content).catch((error) => {
     console.error(`Background processing failed for video ${videoId}:`, error);
   });
 
@@ -116,11 +119,14 @@ export async function createVideo(youtubeUrl: string, content?: string) {
 /**
  * Background video processing (separated to avoid blocking)
  */
-async function processVideoBackground(videoId: number, youtubeUrl: string) {
+async function processVideoBackground(
+  videoId: number,
+  youtubeUrl: string,
+  customContent?: string,
+) {
   try {
     // Mark as processing
     videoQueries.updateStatus.run("processing", null, videoId);
-    revalidatePath("/admin");
 
     // Fetch metadata first
     const metadata = await fetchVideoMetadata(youtubeUrl);
@@ -131,9 +137,16 @@ async function processVideoBackground(videoId: number, youtubeUrl: string) {
       metadata.description,
       metadata.thumbnail,
       metadata.duration,
+      metadata.uploader,
+      metadata.channel,
+      metadata.uploadDate,
       videoId,
     );
-    revalidatePath("/admin");
+
+    // Update post content with video title if no custom content was provided
+    if (!customContent) {
+      postQueries.updateContent.run(metadata.title, videoId);
+    }
 
     // Start download
     await downloadVideo(
@@ -141,13 +154,11 @@ async function processVideoBackground(videoId: number, youtubeUrl: string) {
       youtubeUrl,
       metadata.youtubeId || String(videoId),
     );
-    revalidatePath("/admin");
   } catch (error) {
     console.error(`Error processing video ${videoId}:`, error);
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
     videoQueries.updateStatus.run("error", errorMessage, videoId);
-    revalidatePath("/admin");
   }
 }
 

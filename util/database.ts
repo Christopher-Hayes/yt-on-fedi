@@ -31,9 +31,13 @@ export interface Video {
   description: string | null;
   thumbnail_url: string | null;
   duration: number | null;
+  uploader: string | null;
+  channel: string | null;
+  upload_date: string | null;
   file_path: string | null;
   file_size: number | null;
   status: VideoStatus;
+  download_progress: number | null;
   error_message: string | null;
   created_at: string;
   updated_at: string;
@@ -67,6 +71,25 @@ export interface Follower {
   followed_at: string;
 }
 
+export interface Chapter {
+  id: number;
+  video_id: number;
+  title: string;
+  start_time: number;
+  end_time: number;
+  created_at: string;
+}
+
+export interface Subtitle {
+  id: number;
+  video_id: number;
+  language: string;
+  language_name: string;
+  file_path: string;
+  is_auto_generated: boolean;
+  created_at: string;
+}
+
 // Initialize database schema
 export function initDatabase() {
   // Users table (single user system)
@@ -91,14 +114,28 @@ export function initDatabase() {
       description TEXT,
       thumbnail_url TEXT,
       duration INTEGER,
+      uploader TEXT,
+      channel TEXT,
+      upload_date TEXT,
       file_path TEXT,
       file_size INTEGER,
       status TEXT NOT NULL DEFAULT 'pending',
+      download_progress INTEGER,
       error_message TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+
+  // Migration: Add download_progress column if it doesn't exist
+  try {
+    db.exec(`
+      ALTER TABLE videos ADD COLUMN download_progress INTEGER
+    `);
+    console.log("✅ Added download_progress column to videos table");
+  } catch (_error) {
+    // Column already exists, ignore error
+  }
 
   // Posts table
   db.exec(`
@@ -126,6 +163,34 @@ export function initDatabase() {
     )
   `);
 
+  // Chapters table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chapters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      video_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      start_time REAL NOT NULL,
+      end_time REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+    )
+  `);
+
+  // Subtitles table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS subtitles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      video_id INTEGER NOT NULL,
+      language TEXT NOT NULL,
+      language_name TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      is_auto_generated INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+      UNIQUE(video_id, language)
+    )
+  `);
+
   // Create indexes
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
@@ -133,6 +198,8 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_posts_video_id ON posts(video_id);
     CREATE INDEX IF NOT EXISTS idx_posts_published ON posts(is_published);
     CREATE INDEX IF NOT EXISTS idx_followers_actor_id ON followers(actor_id);
+    CREATE INDEX IF NOT EXISTS idx_chapters_video_id ON chapters(video_id);
+    CREATE INDEX IF NOT EXISTS idx_subtitles_video_id ON subtitles(video_id);
   `);
 
   // Create default user if not exists
@@ -155,8 +222,8 @@ initDatabase();
 // Video operations
 export const videoQueries = {
   create: db.prepare(`
-    INSERT INTO videos (youtube_url, youtube_id, title, description, thumbnail_url, duration, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO videos (youtube_url, youtube_id, title, description, thumbnail_url, duration, uploader, channel, upload_date, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `),
 
   getById: db.prepare("SELECT * FROM videos WHERE id = ?"),
@@ -174,15 +241,21 @@ export const videoQueries = {
     WHERE id = ?
   `),
 
+  updateProgress: db.prepare(`
+    UPDATE videos 
+    SET download_progress = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
   updateFileInfo: db.prepare(`
     UPDATE videos 
-    SET file_path = ?, file_size = ?, status = 'ready', updated_at = datetime('now')
+    SET file_path = ?, file_size = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
     WHERE id = ?
   `),
 
   updateMetadata: db.prepare(`
     UPDATE videos 
-    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, updated_at = datetime('now')
+    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, uploader = ?, channel = ?, upload_date = ?, updated_at = datetime('now')
     WHERE id = ?
   `),
 
@@ -214,6 +287,12 @@ export const postQueries = {
     JOIN videos v ON p.video_id = v.id
     WHERE p.is_published = 1
     ORDER BY p.published_at DESC
+  `),
+
+  updateContent: db.prepare(`
+    UPDATE posts 
+    SET content = ?
+    WHERE video_id = ?
   `),
 
   publish: db.prepare(`
@@ -257,6 +336,47 @@ export const followerQueries = {
   getByActorId: db.prepare("SELECT * FROM followers WHERE actor_id = ?"),
 
   count: db.prepare("SELECT COUNT(*) as count FROM followers"),
+};
+
+// Chapter operations
+export const chapterQueries = {
+  create: db.prepare(`
+    INSERT INTO chapters (video_id, title, start_time, end_time)
+    VALUES (?, ?, ?, ?)
+  `),
+
+  getByVideoId: db.prepare(`
+    SELECT * FROM chapters 
+    WHERE video_id = ? 
+    ORDER BY start_time ASC
+  `),
+
+  deleteByVideoId: db.prepare("DELETE FROM chapters WHERE video_id = ?"),
+};
+
+// Subtitle operations
+export const subtitleQueries = {
+  create: db.prepare(`
+    INSERT INTO subtitles (video_id, language, language_name, file_path, is_auto_generated)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(video_id, language) DO UPDATE SET
+      language_name = excluded.language_name,
+      file_path = excluded.file_path,
+      is_auto_generated = excluded.is_auto_generated
+  `),
+
+  getByVideoId: db.prepare(`
+    SELECT * FROM subtitles 
+    WHERE video_id = ? 
+    ORDER BY is_auto_generated ASC, language ASC
+  `),
+
+  getByVideoIdAndLanguage: db.prepare(`
+    SELECT * FROM subtitles 
+    WHERE video_id = ? AND language = ?
+  `),
+
+  deleteByVideoId: db.prepare("DELETE FROM subtitles WHERE video_id = ?"),
 };
 
 export default db;

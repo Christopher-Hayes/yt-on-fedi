@@ -51,3 +51,9 @@ post.json
 
 # Video files
 /public/videos
+
+# next-video source files (local video files should not be committed)
+/videos/*.mp4
+/videos/*.mov
+/videos/*.avi
+/videos/*.webm
