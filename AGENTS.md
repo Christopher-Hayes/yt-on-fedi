@@ -1,0 +1,687 @@
+# AGENTS.md - YouTube on Fediverse
+
+## Project Overview
+
+**YouTube on Fediverse** is a federated video sharing platform that allows you to post YouTube videos from a single-user ActivityPub server. Videos are downloaded using yt-dlp and served locally, allowing fediverse users to watch them without visiting YouTube. Built with Next.js, React, TypeScript, and Tailwind CSS, it uses Fedify for ActivityPub protocol integration.
+
+**Current Status**: This is a functional single-user video federation server with admin dashboard, video processing pipeline, and ActivityPub integration.
+
+## Technology Stack
+
+### Core Framework
+- **Next.js 15** - React framework with App Router
+- **React 19 RC** - UI library with latest features
+- **TypeScript** - Strict typing throughout the codebase
+- **Tailwind CSS v3** - Utility-first CSS framework
+- **Biome** - Linting and formatting (configured over ESLint/Prettier)
+
+### Key Libraries
+- **@fedify/fedify** - ActivityPub protocol implementation for fediverse integration
+- **youtube-dl-exec** - YouTube video downloading via yt-dlp
+- **@vidstack/react** - Advanced video player with subtitles and chapters
+- **better-sqlite3** - SQLite database for videos, posts, and followers
+- **next-auth** - Authentication system for admin access
+- **bcrypt** - Password hashing for admin security
+- **html-react-parser** - Parse HTML content safely
+- **x-forwarded-fetch** - Handle forwarded requests for federation
+- **@js-temporal/polyfill** - Temporal API polyfill for date handling
+
+### UI Components
+- **Radix UI** - Accessible component primitives (Avatar, Label, Separator, Slot)
+- **shadcn/ui** - Pre-built components (Button, Card, Input, Textarea, Badge)
+- **Lucide React** - Icon library
+- **class-variance-authority** - Type-safe component variants
+- **tailwind-merge** - Intelligent Tailwind class merging
+- **tailwindcss-animate** - Animation utilities
+
+## Architecture Patterns
+
+### File Structure
+```
+app/
+├── [fedify]/                   # ActivityPub federation routes
+│   └── [[...catchAll]]/        # Catch-all route handler
+├── admin/                      # Admin dashboard and authentication
+│   ├── AdminDashboard.tsx      # Main admin interface
+│   ├── login/                  # Admin login page
+│   └── layout.tsx              # Admin layout with auth provider
+├── api/                        # API routes
+│   ├── admin/                  # Admin API endpoints
+│   │   ├── login/              # Login endpoint
+│   │   ├── logout/             # Logout endpoint
+│   │   ├── post/[id]/          # Post publish/unpublish
+│   │   └── video/              # Video management
+│   ├── auth/                   # NextAuth authentication
+│   └── video/[id]/             # Video streaming and metadata
+│       ├── route.ts            # Video file streaming
+│       ├── chapters/           # Chapter data API
+│       ├── chapters.vtt/       # WebVTT chapters
+│       ├── subtitles/          # Subtitle listing and files
+│       └── thumbnail/          # Thumbnail serving
+├── video/[id]/                 # Public video viewing pages
+│   ├── page.tsx                # Video page with player
+│   └── VideoPlayer.tsx         # Vidstack player component
+├── fonts/                      # Custom font assets
+├── globals.css                 # Global styles and CSS variables
+├── layout.tsx                  # Root layout with font loading
+└── page.tsx                    # Homepage with video feed
+
+components/
+├── ui/                         # shadcn/ui components
+│   ├── avatar.tsx
+│   ├── badge.tsx
+│   ├── button.tsx
+│   ├── card.tsx
+│   ├── input.tsx
+│   ├── label.tsx
+│   ├── separator.tsx
+│   └── textarea.tsx
+├── emojiText.tsx               # Client component for text with custom emojis
+├── emojiHtml.tsx               # Client component for HTML with custom emojis
+├── tagList.tsx                 # Hashtag rendering component
+├── timeSince.tsx               # Relative time display
+├── hashtagPostCard.tsx         # Post card with hashtags
+├── batchedHashtagPosts.tsx     # Batched hashtag post loading
+├── streamingPostCard.tsx       # Streaming post card component
+└── homepagePostsLoader.tsx     # Homepage post loader
+
+util/
+├── auth.ts                     # Authentication utilities
+├── database.ts                 # SQLite database queries and types
+├── videoDownloader.ts          # yt-dlp video download logic
+├── videoActions.ts             # Server actions for video management
+├── federation.ts               # Fedify setup and ActivityPub handlers
+├── serverActions.ts            # General server actions
+├── hashtagSearch.ts            # Hashtag search functionality
+├── emoji.ts                    # Custom emoji extraction utilities
+└── emojiServer.ts              # Server actions for emoji processing
+
+data/
+└── app.db                      # SQLite database file
+
+videos/                         # Downloaded video files directory
+
+public/
+├── subtitles/                  # Subtitle files (.vtt)
+└── [SVG assets]                # Custom illustrations and UI elements
+
+scripts/
+├── generate-password.js        # Generate random admin passwords
+├── hash-password.js            # Hash passwords for database
+├── migrate-video-metadata.sh   # Database migration script
+├── process-existing-subtitles.js  # Subtitle processing
+└── reset-stuck-video.js        # Reset stuck video downloads
+```
+
+### Database Schema
+
+The SQLite database (`data/app.db`) contains:
+
+- **users** - Single user configuration (username, display_name, bio, avatar, banner)
+- **videos** - Video metadata (youtube_url, title, description, file_path, status, duration, etc.)
+- **posts** - ActivityPub posts linked to videos (content, published_at, ap_id)
+- **followers** - Follower relationships (follower_uri, followed_at)
+- **chapters** - Video chapters (video_id, title, start_time, end_time)
+- **subtitles** - Video subtitles (video_id, language, language_name, file_path, is_auto_generated)
+
+### Video Processing Pipeline
+
+1. **Admin submits YouTube URL** via dashboard
+2. **Video record created** with "pending" status
+3. **yt-dlp downloads video** with metadata extraction
+4. **Metadata saved** (title, description, thumbnail, duration, chapters, subtitles)
+5. **Video status** updates: pending → downloading → processing → ready
+6. **Post created** and linked to video
+7. **Admin publishes** post to federate via ActivityPub
+8. **Video streams** to users via range-request-capable endpoint
+
+### ActivityPub Integration
+
+#### Fedify Framework
+- **Documentation**: https://fedify.dev/reference/
+- **Core API**: https://fedify.dev/reference/fedify/
+- **Vocabulary**: https://fedify.dev/reference/vocab/ - ActivityPub object types
+- **Context API**: https://fedify.dev/reference/fedify/Context/
+- **Federation Setup**: https://fedify.dev/manual/federation/
+
+#### Key Federation Patterns
+
+**Actor Setup** - Single-user server with instance actor
+```typescript
+// Instance actor for server identification (required for some Mastodon servers)
+federation.setActorDispatcher("/users/{identifier}", async (context, identifier) => {
+  if (identifier === INSTANCE_ACTOR) {
+    return new Application({ /* instance actor config */ });
+  }
+  // Return actual user actor (Person)
+  return new Person({ /* user config */ });
+});
+```
+
+**Inbox Handler** - Accept follow requests automatically
+```typescript
+federation.setInboxListeners("/users/{identifier}/inbox", "/inbox")
+  .on(Follow, async (context, follow) => {
+    // Auto-accept all follow requests
+    const accept = new Accept({ actor: followed, object: follow });
+    await context.sendActivity({ /* send to follower */ });
+  })
+  .on(Undo, async (context, undo) => {
+    // Handle unfollows
+  });
+```
+
+**Outbox Handler** - Serve published posts
+```typescript
+federation.setOutboxDispatcher("/users/{identifier}/outbox", async (context, identifier) => {
+  const posts = postQueries.getPublished.all() as Post[];
+  return {
+    items: posts.map(post => new Create({
+      actor: actorUri,
+      object: new Note({ /* post content */ })
+    }))
+  };
+});
+```
+
+**Post Publishing** - Create and federate video posts
+```typescript
+async function publishPost(postId: number) {
+  const post = await context.sendActivity({
+    actorId: username,
+    recipients: followers,
+    activity: new Create({
+      actor: actorUri,
+      object: new Note({
+        content: post.content,
+        attachment: new FedifyVideo({ /* video metadata */ })
+      })
+    })
+  });
+}
+```
+
+### Video Player Integration
+
+**Vidstack Player** - https://vidstack.io/docs/player/components/core/player/?styling=tailwind-css
+
+- **Range Request Support** - Proper HTTP range handling for seeking
+- **Subtitles** - WebVTT subtitle tracks with auto-generated support
+- **Chapters** - Video chapters from YouTube metadata
+- **Responsive Design** - Mobile and desktop optimized
+- **Controls** - Play, mute, captions, fullscreen, time slider, volume
+
+### Authentication System
+
+- **NextAuth v5 (beta)** - Session-based authentication
+- **Credentials Provider** - Username/password login
+- **bcrypt Hashing** - Secure password storage
+- **Protected Routes** - Middleware guards admin routes
+- **Session Management** - Automatic session refresh
+
+## Development Guidelines
+
+### Code Style
+- Use **TypeScript** with strict configuration
+- Follow **Biome** formatting rules (double quotes, 2-space indentation)
+- Prefer functional components with hooks over class components
+- Use proper async/await patterns
+- Import types explicitly with `import type`
+
+### Component Development
+- Use **Server Components** by default for better performance
+- Add `"use client"` directive only when client-side interactivity is needed
+- Use proper TypeScript props interfaces
+- Handle loading and error states gracefully
+- Implement proper accessibility with ARIA labels
+
+### Styling Approach
+- Use **Tailwind CSS** utility classes extensively
+- Leverage CSS custom properties for theming (defined in `globals.css`)
+- Use `classnames` or `clsx` utilities for conditional styling
+- Create responsive designs with Tailwind breakpoints
+- Follow shadcn/ui component patterns
+
+### Database Patterns
+
+```typescript
+// Use prepared statements from database.ts
+import { videoQueries, postQueries } from "@/util/database";
+
+// Get single record
+const video = videoQueries.get.get(videoId) as Video | undefined;
+
+// Get multiple records
+const videos = videoQueries.getAll.all() as Video[];
+
+// Insert with transaction
+db.transaction(() => {
+  const result = videoQueries.insert.run({
+    youtube_url: url,
+    youtube_id: id,
+    status: "pending"
+  });
+  return result.lastInsertRowid;
+})();
+```
+
+### Video Download Best Practices
+
+```typescript
+// Extract YouTube ID
+const youtubeId = extractYouTubeId(url);
+
+// Download with progress tracking
+await downloadVideo(videoId, (progress) => {
+  // Update database with progress
+  videoQueries.updateProgress.run({
+    download_progress: progress,
+    id: videoId
+  });
+});
+
+// Handle errors and retry logic
+try {
+  await downloadVideo(videoId);
+} catch (error) {
+  videoQueries.updateStatus.run({
+    status: "error",
+    error_message: error.message,
+    id: videoId
+  });
+}
+```
+
+### ActivityPub Best Practices
+
+- Always handle ActivityPub operations errors gracefully
+- Implement proper content sanitization when parsing HTML
+- Use the instance actor for server identification
+- Handle follower synchronization properly
+- Implement caching strategies for production deployments
+- Always pass `{ documentLoader }` to async Fedify methods
+- Use `instanceof` checks for ActivityPub vocabulary objects
+- Test with various fediverse platforms (Mastodon, Pixelfed, etc.)
+
+### Error Handling
+
+- Always wrap video download operations in try-catch
+- Update video status to "error" on failure
+- Log errors for debugging while showing user-friendly messages
+- Handle network timeouts and server unavailability
+- Gracefully handle malformed responses
+- Provide retry functionality for failed operations
+
+## Build and Test Commands
+
+### Development
+```bash
+# Start development server on port 4000
+pnpm dev
+
+# Note: This is a long-running process - don't run in chat sessions
+```
+
+### Production
+```bash
+# Build for production
+pnpm build
+
+# Start production server
+pnpm start
+```
+
+### Linting and Formatting
+```bash
+# Run Biome linter and formatter
+pnpm lint
+```
+
+### Admin Utilities
+```bash
+# Generate random admin password
+pnpm generate-password
+
+# Hash a password for database
+node scripts/hash-password.js "your-password"
+
+# Reset a stuck video download
+node scripts/reset-stuck-video.js <video-id>
+
+# Process existing subtitle files
+node scripts/process-existing-subtitles.js
+```
+
+## Environment Configuration
+
+### Required Environment Variables
+
+```env
+# Server domain for ActivityPub federation (REQUIRED)
+SERVER_DOMAIN=your-domain.com
+
+# Admin password hash (REQUIRED)
+ADMIN_PASSWORD_HASH=<bcrypt-hash-of-password>
+
+# NextAuth configuration (REQUIRED)
+NEXTAUTH_SECRET=<random-secret-key>
+NEXTAUTH_URL=https://your-domain.com
+
+# Optional: Custom paths
+DATABASE_PATH=/path/to/app.db
+VIDEOS_DIRECTORY=/path/to/videos
+SUBTITLES_DIRECTORY=/path/to/subtitles
+YT_DLP_PATH=/usr/bin/yt-dlp
+
+# Optional: yt-dlp cookies for age-restricted videos
+YT_DLP_COOKIES_BROWSER=firefox
+
+# Optional: User configuration
+DISPLAY_NAME="My Video Bot"
+BIO="Sharing videos on the fediverse"
+```
+
+### Setup Steps
+
+1. **Install dependencies**
+   ```bash
+   pnpm install
+   ```
+
+2. **Create environment file**
+   ```bash
+   cp .env.example .env.local
+   # Edit .env.local with your configuration
+   ```
+
+3. **Generate admin password**
+   ```bash
+   pnpm generate-password
+   # Copy the hash to ADMIN_PASSWORD_HASH in .env.local
+   ```
+
+4. **Initialize database** (automatic on first run)
+   - Database and tables created automatically
+   - User record seeded from environment variables
+
+5. **Start server**
+   ```bash
+   pnpm dev
+   ```
+
+6. **Access admin dashboard**
+   - Visit `http://localhost:4000/admin/login`
+   - Login with username "admin" and your password
+
+## API Routes
+
+### Public Routes
+- `GET /` - Homepage with video feed
+- `GET /video/[id]` - Video player page
+- `GET /api/video/[id]/route` - Video file streaming (range requests)
+- `GET /api/video/[id]/chapters` - Chapter data
+- `GET /api/video/[id]/chapters.vtt` - WebVTT chapters
+- `GET /api/video/[id]/subtitles` - Available subtitles list
+- `GET /api/video/[id]/subtitles/[lang]` - Subtitle file (VTT)
+- `GET /api/video/[id]/thumbnail` - Video thumbnail
+
+### Federation Routes
+- `GET /[fedify]/[[...catchAll]]` - ActivityPub federation endpoint
+- `GET /users/{username}` - Actor profile
+- `GET /users/{username}/inbox` - Actor inbox
+- `GET /users/{username}/outbox` - Actor outbox
+- `POST /inbox` - Shared inbox for server
+
+### Admin Routes (Protected)
+- `GET /admin` - Admin dashboard
+- `GET /admin/login` - Login page
+- `POST /api/admin/login` - Login endpoint
+- `POST /api/admin/logout` - Logout endpoint
+- `POST /api/admin/video` - Create new video
+- `DELETE /api/admin/video/[id]/delete` - Delete video
+- `POST /api/admin/video/[id]/retry` - Retry failed download
+- `POST /api/admin/post/[id]/publish` - Publish post to fediverse
+- `POST /api/admin/post/[id]/unpublish` - Unpublish post
+
+## Security Considerations
+
+### Authentication
+- Admin password stored as bcrypt hash (cost factor 10)
+- Session-based authentication via NextAuth
+- Protected admin routes via middleware
+- Automatic session expiration and refresh
+
+### Video Downloads
+- URL validation for YouTube domains only
+- File path sanitization to prevent directory traversal
+- Disk space checks before downloads
+- Rate limiting recommended for production
+
+### Federation Security
+- Signature verification via Fedify (5-minute time window)
+- HTTP signature validation for incoming activities
+- HTTPS required for production federation
+- Content sanitization for remote posts
+
+### Database Security
+- Foreign key constraints enabled
+- Prepared statements prevent SQL injection
+- Transaction wrapping for data integrity
+- Regular database backups recommended
+
+## Testing Instructions
+
+### Manual Testing Workflow
+
+1. **Test Video Upload**
+   - Login to admin dashboard
+   - Submit a YouTube URL
+   - Verify status updates (pending → downloading → processing → ready)
+   - Check video metadata extraction
+   - Verify thumbnail, chapters, and subtitles
+
+2. **Test Video Player**
+   - Navigate to video page
+   - Test playback controls
+   - Verify subtitle tracks work
+   - Test chapter navigation
+   - Check responsive design on mobile
+
+3. **Test Federation**
+   - Publish a post from admin dashboard
+   - Verify post appears in outbox
+   - Check post federates to followers
+   - Test follow/unfollow from remote servers
+   - Verify video attachments in federated posts
+
+4. **Test Authentication**
+   - Test login with correct credentials
+   - Test login with incorrect credentials
+   - Verify protected routes redirect
+   - Test session persistence
+   - Test logout functionality
+
+### Common Test URLs
+
+- Homepage: `http://localhost:4000/`
+- Admin login: `http://localhost:4000/admin/login`
+- Admin dashboard: `http://localhost:4000/admin`
+- Video page: `http://localhost:4000/video/1`
+- Actor profile: `http://localhost:4000/users/{username}`
+- Outbox: `http://localhost:4000/users/{username}/outbox`
+
+## Deployment Considerations
+
+### Production Requirements
+- **HTTPS**: Required for ActivityPub federation
+- **Domain**: Publicly accessible domain name
+- **yt-dlp**: Installed system binary (not bundled Node package)
+- **Storage**: Adequate disk space for video files
+- **Memory**: Sufficient RAM for video processing
+- **Database**: Persistent SQLite file or migrate to PostgreSQL
+
+### Production Checklist
+- [ ] Replace MemoryKvStore with persistent KV (Redis/PostgreSQL)
+- [ ] Set up proper error monitoring (Sentry, etc.)
+- [ ] Implement rate limiting for video downloads
+- [ ] Configure proper CORS and security headers
+- [ ] Set up automated backups for database and videos
+- [ ] Configure reverse proxy (nginx/Caddy) for video streaming
+- [ ] Enable CDN for video delivery (optional)
+- [ ] Set up monitoring for disk space and video processing
+- [ ] Implement proper logging with log rotation
+- [ ] Configure systemd service for auto-restart
+
+### Reverse Proxy Configuration
+
+**nginx example:**
+```nginx
+location /api/video/ {
+  proxy_pass http://localhost:4000;
+  proxy_buffering off;
+  proxy_request_buffering off;
+  proxy_http_version 1.1;
+  # Enable range requests for video seeking
+  proxy_set_header Range $http_range;
+  proxy_set_header If-Range $http_if_range;
+}
+```
+
+## Common Patterns
+
+### Server Actions Pattern
+```typescript
+"use server";
+
+import { auth } from "@/auth";
+
+export async function protectedAction() {
+  const session = await auth();
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+  // Perform action
+}
+```
+
+### Video Streaming Pattern
+```typescript
+// app/api/video/[id]/route.ts
+export async function GET(req: Request) {
+  const range = req.headers.get("range");
+  // Implement proper range request handling
+  return new Response(stream, {
+    status: range ? 206 : 200,
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Range": `bytes ${start}-${end}/${fileSize}`,
+      "Accept-Ranges": "bytes",
+    }
+  });
+}
+```
+
+### Database Transaction Pattern
+```typescript
+import { db } from "@/util/database";
+
+const result = db.transaction(() => {
+  const videoResult = videoQueries.insert.run({ /* ... */ });
+  const videoId = videoResult.lastInsertRowid;
+  
+  postQueries.insert.run({ video_id: videoId, /* ... */ });
+  
+  return videoId;
+})();
+```
+
+## File Naming Conventions
+- Use kebab-case for directories and configuration files
+- Use camelCase for TypeScript files and components
+- Use PascalCase for React component files
+- Use descriptive names that reflect component purpose
+- Database migrations: `YYYY-MM-DD-description.sql` format
+
+## Common Pitfalls
+
+### Video Download Issues
+- **Problem**: yt-dlp fails with age-restricted videos
+  - **Solution**: Set `YT_DLP_COOKIES_BROWSER` environment variable
+- **Problem**: Download gets stuck
+  - **Solution**: Run `node scripts/reset-stuck-video.js <id>`
+- **Problem**: Out of disk space
+  - **Solution**: Monitor disk usage, clean up old videos
+
+### Federation Issues
+- **Problem**: Posts not federating
+  - **Solution**: Check HTTPS is enabled, verify SERVER_DOMAIN is correct
+- **Problem**: Followers not syncing
+  - **Solution**: Check inbox handler, verify signature validation
+- **Problem**: Instance actor not found
+  - **Solution**: Ensure INSTANCE_ACTOR matches SERVER_DOMAIN
+
+### Performance Issues
+- **Problem**: Video uploads slow
+  - **Solution**: Use faster yt-dlp binary, check network speed
+- **Problem**: Database queries slow
+  - **Solution**: Add indexes, consider PostgreSQL for production
+- **Problem**: Video streaming buffering
+  - **Solution**: Configure reverse proxy buffering, check disk I/O
+
+## Resources
+
+- **Fedify Documentation**: https://fedify.dev/
+- **ActivityPub Spec**: https://www.w3.org/TR/activitypub/
+- **Vidstack Documentation**: https://vidstack.io/
+- **yt-dlp**: https://github.com/yt-dlp/yt-dlp
+- **NextAuth.js**: https://next-auth.js.org/
+- **shadcn/ui**: https://ui.shadcn.com/
+
+## Support and Debugging
+
+### Enable Debug Logging
+```typescript
+// Add to federation.ts for detailed ActivityPub logs
+export const federation = createFederation<void>({
+  kv,
+  signatureTimeWindow: { minutes: 5 },
+  logger: {
+    debug: console.debug,
+    info: console.info,
+    warn: console.warn,
+    error: console.error,
+  }
+});
+```
+
+### Check Video Processing Status
+```bash
+sqlite3 data/app.db "SELECT id, youtube_id, status, error_message FROM videos WHERE status = 'error';"
+```
+
+### Monitor Federation Activity
+```bash
+# Check outbox
+curl https://your-domain.com/users/username/outbox
+
+# Check actor profile
+curl https://your-domain.com/users/username
+```
+
+## Collaboration Notes
+
+- **Package manager**: Use `pnpm`. Avoid generating `package-lock.json` or `yarn.lock`.
+- **Large artifacts**: Never commit `data/app.db`, anything under `videos/`, or downloaded media.
+- **Tooling**: Run `pnpm lint` before opening a PR that changes TypeScript/TSX files.
+- **Commits**: Prefer imperative messages (e.g., `Add video retry handler`). Group larger work into focused commits.
+- **Docs**: Update this `AGENTS.md` whenever workflows, scripts, or env requirements change.
+- **Secrets**: Redact or mock real credentials in examples. Use `.env.local` for local-only overrides.
+
+## Remember
+- This is a **single-user** ActivityPub server (one bot account)
+- Videos are **downloaded and self-hosted** (not proxied from YouTube)
+- Always **test federation** with real ActivityPub servers during development
+- **HTTPS is required** for production federation
+- Consider **disk space management** for video storage
+- Implement **proper error handling** for yt-dlp failures
+- **Database backups** are critical (videos + metadata)
