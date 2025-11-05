@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { videoQueries, postQueries, type Video } from "@/util/database";
+import { videoQueries, postQueries, type Video } from "@/util/databaseD1";
 import {
   extractYouTubeId,
   isValidYouTubeUrl,
@@ -15,11 +15,11 @@ export async function GET() {
   }
 
   try {
-    const videos = videoQueries.getAll.all() as Video[];
+    const videos = await videoQueries.getAll.all() as Video[];
 
     // For each video, get associated post if exists
     const videosWithPosts = videos.map((video) => {
-      const post = postQueries.getByVideoId.get(video.id);
+      const post = await postQueries.getByVideoId.get(video.id);
       return { ...video, post };
     });
 
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if video already exists
-    const existing = videoQueries.getByYoutubeId.get(youtubeId);
+    const existing = await videoQueries.getByYoutubeId.get(youtubeId);
     if (existing) {
       return NextResponse.json(
         { error: "Video already exists", video: existing },
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create video record
-    const result = videoQueries.create.run(
+    const result = await videoQueries.create.run(
       youtubeUrl,
       youtubeId,
       "Processing...", // title will be updated after metadata fetch
@@ -86,14 +86,14 @@ export async function POST(request: NextRequest) {
     );
 
     const videoId = Number(result.lastInsertRowid);
-    const video = videoQueries.getById.get(videoId) as Video;
+    const video = await videoQueries.getById.get(videoId) as Video;
 
     // Create associated post
     const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
     const apId = `https://${serverDomain}/video/${videoId}`;
     const apUrl = apId;
 
-    postQueries.create.run(
+    await postQueries.create.run(
       videoId,
       content || `Check out this video: ${video.title}`,
       apId,

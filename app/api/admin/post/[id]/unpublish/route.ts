@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { postQueries } from "@/util/database";
+import { postQueries } from "@/util/databaseD1";
 
 export async function POST(
   request: NextRequest,
@@ -19,13 +19,13 @@ export async function POST(
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });
     }
 
-    const post = postQueries.getById.get(postId);
+    const post = await postQueries.getById.get(postId);
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
     // Unpublish the post
-    postQueries.unpublish.run(postId);
+    await postQueries.unpublish.run(postId);
 
     // TODO: Send Delete activity to followers
 

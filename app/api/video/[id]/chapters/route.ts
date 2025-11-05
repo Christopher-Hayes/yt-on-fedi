@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { chapterQueries, type Chapter } from "@/util/database";
+import { chapterQueries, type Chapter } from "@/util/databaseD1";
 
 export async function GET(
   request: Request,
@@ -14,7 +14,7 @@ export async function GET(
     }
 
     // Get chapters from database
-    const chapters = chapterQueries.getByVideoId.all(videoId) as Chapter[];
+    const chapters = await chapterQueries.getByVideoId.all(videoId) as Chapter[];
 
     return NextResponse.json({
       chapters: chapters.map((chapter) => ({

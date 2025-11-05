@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { userQueries, type User } from "@/util/database";
+import { userQueries, type User } from "@/util/databaseD1";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   }
 
   const [, username, domain] = match;
-  const user = userQueries.get.get() as User | undefined;
+  const user = await userQueries.get.get() as User | undefined;
 
   if (
     !user ||

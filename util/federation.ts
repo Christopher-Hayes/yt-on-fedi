@@ -23,7 +23,7 @@ import {
   type User,
   type Post,
   type Video as DbVideo,
-} from "./database";
+} from "./databaseD1";
 
 const SERVER_DOMAIN = process.env.SERVER_DOMAIN;
 // The instance actor is required for object lookups for some Mastodon servers
@@ -66,7 +66,7 @@ federation
     }
 
     // Handle the actual user actor
-    const user = userQueries.get.get() as User | undefined;
+    const user = await userQueries.get.get() as User | undefined;
     if (!user || user.username !== identifier) {
       return null;
     }
@@ -120,13 +120,13 @@ federation
 federation.setOutboxDispatcher(
   "/users/{identifier}/outbox",
   async (ctx, identifier) => {
-    const user = userQueries.get.get() as User | undefined;
+    const user = await userQueries.get.get() as User | undefined;
     if (!user || user.username !== identifier) {
       return null;
     }
 
     // Get all published posts
-    const publishedPosts = postQueries.getPublished.all() as Array<
+    const publishedPosts = await postQueries.getPublished.all() as Array<
       Post & DbVideo
     >;
 
@@ -194,7 +194,7 @@ federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
   .on(Follow, async (ctx, follow) => {
     // Only handle follows for our actual user, not the instance actor
-    const user = userQueries.get.get() as User | undefined;
+    const user = await userQueries.get.get() as User | undefined;
     if (!user) {
       console.error("No user found in database");
       return;
@@ -224,7 +224,7 @@ federation
 
     try {
       // Add to followers table
-      followerQueries.add.run(
+      await followerQueries.add.run(
         followerActorId.href,
         inbox.href,
         sharedInbox?.href ?? null,
@@ -249,7 +249,7 @@ federation
   })
   .on(Undo, async (ctx, undo) => {
     // Handle Undo Follow (unfollow)
-    const user = userQueries.get.get() as User | undefined;
+    const user = await userQueries.get.get() as User | undefined;
     if (!user) {
       console.error("No user found in database");
       return;
@@ -264,7 +264,7 @@ federation
       }
 
       try {
-        followerQueries.remove.run(followerActorId.href);
+        await followerQueries.remove.run(followerActorId.href);
         console.log(`Unfollowed: ${followerActorId.href}`);
       } catch (error) {
         console.error("Error handling Undo Follow activity:", error);

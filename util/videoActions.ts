@@ -6,7 +6,7 @@ import {
   postQueries,
   type Video,
   type Post,
-} from "@/util/database";
+} from "@/util/databaseD1";
 import {
   extractYouTubeId,
   isValidYouTubeUrl,
@@ -39,13 +39,17 @@ export async function getVideos(): Promise<VideoWithPost[]> {
   await requireAuth();
 
   try {
-    const videos = videoQueries.getAll.all() as Video[];
+    const videos = (await videoQueries.getAll.all()) as Video[];
 
     // For each video, get associated post if exists
-    const videosWithPosts = videos.map((video) => {
-      const post = postQueries.getByVideoId.get(video.id) as Post | undefined;
-      return { ...video, post };
-    });
+    const videosWithPosts = await Promise.all(
+      videos.map(async (video) => {
+        const post = (await postQueries.getByVideoId.get(video.id)) as
+          | Post
+          | undefined;
+        return { ...video, post };
+      }),
+    );
 
     return videosWithPosts;
   } catch (error) {
@@ -74,13 +78,13 @@ export async function createVideo(youtubeUrl: string, content?: string) {
   }
 
   // Check if video already exists
-  const existing = videoQueries.getByYoutubeId.get(youtubeId);
+  const existing = await videoQueries.getByYoutubeId.get(youtubeId);
   if (existing) {
     throw new Error("Video already exists");
   }
 
   // Create video record
-  const result = videoQueries.create.run(
+  const result = await videoQueries.create.run(
     youtubeUrl,
     youtubeId,
     "Processing...", // title will be updated after metadata fetch
@@ -94,14 +98,14 @@ export async function createVideo(youtubeUrl: string, content?: string) {
   );
 
   const videoId = Number(result.lastInsertRowid);
-  const video = videoQueries.getById.get(videoId) as Video;
+  const video = (await videoQueries.getById.get(videoId)) as Video;
 
   // Create associated post with empty content initially (will be updated with video title)
   const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
   const apId = `https://${serverDomain}/video/${videoId}`;
   const apUrl = apId;
 
-  postQueries.create.run(
+  await postQueries.create.run(
     videoId,
     content || "", // Use custom content or empty string
     apId,
@@ -127,7 +131,7 @@ async function processVideoBackground(
 ) {
   try {
     // Mark as processing
-    videoQueries.updateStatus.run("processing", null, videoId);
+    await videoQueries.updateStatus.run("processing", null, videoId);
 
     // Fetch metadata first
     const metadata = await fetchVideoMetadata(youtubeUrl);
@@ -142,7 +146,7 @@ async function processVideoBackground(
     }
 
     // Update video with metadata
-    videoQueries.updateMetadata.run(
+    await videoQueries.updateMetadata.run(
       metadata.title,
       metadata.description,
       metadata.thumbnail,
@@ -158,7 +162,7 @@ async function processVideoBackground(
 
     // Update post content with video title if no custom content was provided
     if (!customContent) {
-      postQueries.updateContent.run(metadata.title, videoId);
+      await postQueries.updateContent.run(metadata.title, videoId);
     }
 
     // Start download
@@ -171,7 +175,7 @@ async function processVideoBackground(
     console.error(`Error processing video ${videoId}:`, error);
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
-    videoQueries.updateStatus.run("error", errorMessage, videoId);
+    await videoQueries.updateStatus.run("error", errorMessage, videoId);
   }
 }
 
@@ -181,7 +185,7 @@ async function processVideoBackground(
 export async function deleteVideo(videoId: number) {
   await requireAuth();
 
-  const video = videoQueries.getById.get(videoId) as Video | undefined;
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
 
   if (!video) {
     throw new Error("Video not found");
@@ -221,7 +225,7 @@ export async function deleteVideo(videoId: number) {
   }
 
   // Delete from database (will cascade to posts due to foreign key)
-  videoQueries.delete.run(videoId);
+  await videoQueries.delete.run(videoId);
 
   revalidatePath("/admin");
   return { message: "Video deleted successfully", videoId };
@@ -233,14 +237,14 @@ export async function deleteVideo(videoId: number) {
 export async function retryVideo(videoId: number) {
   await requireAuth();
 
-  const video = videoQueries.getById.get(videoId) as Video | undefined;
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
 
   if (!video) {
     throw new Error("Video not found");
   }
 
   // Reset video to pending
-  videoQueries.resetToPending.run(videoId);
+  await videoQueries.resetToPending.run(videoId);
 
   // Start video processing in background (don't await)
   processVideoBackground(videoId, video.youtube_url).catch((error) => {
@@ -257,12 +261,12 @@ export async function retryVideo(videoId: number) {
 export async function publishPost(postId: number) {
   await requireAuth();
 
-  const post = postQueries.getById.get(postId);
+  const post = await postQueries.getById.get(postId);
   if (!post) {
     throw new Error("Post not found");
   }
 
-  postQueries.publish.run(postId);
+  await postQueries.publish.run(postId);
 
   revalidatePath("/admin");
   revalidatePath("/");
@@ -275,12 +279,12 @@ export async function publishPost(postId: number) {
 export async function unpublishPost(postId: number) {
   await requireAuth();
 
-  const post = postQueries.getById.get(postId);
+  const post = await postQueries.getById.get(postId);
   if (!post) {
     throw new Error("Post not found");
   }
 
-  postQueries.unpublish.run(postId);
+  await postQueries.unpublish.run(postId);
 
   revalidatePath("/admin");
   revalidatePath("/");

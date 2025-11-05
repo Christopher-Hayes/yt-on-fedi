@@ -4,7 +4,7 @@ import {
   videoQueries,
   type Subtitle,
   type Video,
-} from "@/util/database";
+} from "@/util/databaseD1";
 import { getCaptionVTT } from "@/util/cloudflareStream";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,7 +26,7 @@ export async function GET(
     }
 
     // Get video to find Cloudflare UID
-    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    const video = await videoQueries.getById.get(videoId) as Video | undefined;
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
@@ -53,7 +53,7 @@ export async function GET(
     }
 
     // Fallback: Get subtitle from database and serve from local file
-    const subtitle = subtitleQueries.getByVideoIdAndLanguage.get(
+    const subtitle = await subtitleQueries.getByVideoIdAndLanguage.get(
       videoId,
       lang,
     ) as Subtitle | undefined;

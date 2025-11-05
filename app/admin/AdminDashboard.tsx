@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { signOut } from "next-auth/react";
-import type { Video, Post } from "@/util/database";
+import type { Video, Post } from "@/util/databaseD1";
 import {
   getVideos,
   createVideo,

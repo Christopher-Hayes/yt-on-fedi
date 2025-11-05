@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { videoQueries, type Video } from "@/util/database";
+import { videoQueries, type Video } from "@/util/databaseD1";
 import { processVideo } from "@/util/videoDownloader";
 
 // POST - Retry a failed video
@@ -21,14 +21,14 @@ export async function POST(
       return NextResponse.json({ error: "Invalid video ID" }, { status: 400 });
     }
 
-    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    const video = await videoQueries.getById.get(videoId) as Video | undefined;
 
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
     // Reset video to pending
-    videoQueries.resetToPending.run(videoId);
+    await videoQueries.resetToPending.run(videoId);
 
     // Start video processing in background (don't await)
     processVideo(videoId, video.youtube_url).catch((error) => {

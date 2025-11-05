@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { videoQueries, type Video } from "@/util/database";
+import { videoQueries, type Video } from "@/util/databaseD1";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,7 +22,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid video ID" }, { status: 400 });
     }
 
-    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    const video = await videoQueries.getById.get(videoId) as Video | undefined;
 
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
@@ -43,7 +43,7 @@ export async function DELETE(
     }
 
     // Delete from database (will cascade to posts due to foreign key)
-    videoQueries.delete.run(videoId);
+    await videoQueries.delete.run(videoId);
 
     return NextResponse.json({
       message: "Video deleted successfully",

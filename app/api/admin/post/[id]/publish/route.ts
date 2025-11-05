@@ -9,7 +9,7 @@ import {
   type Video,
   type User,
   type Follower,
-} from "@/util/database";
+} from "@/util/databaseD1";
 import { federation } from "@/util/federation";
 import { Create, Note, Video as FedifyVideo } from "@fedify/fedify";
 import { Temporal } from "@js-temporal/polyfill";
@@ -31,26 +31,26 @@ export async function POST(
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });
     }
 
-    const post = postQueries.getById.get(postId) as Post | undefined;
+    const post = await postQueries.getById.get(postId) as Post | undefined;
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
     // Get the video info
-    const video = videoQueries.getById.get(post.video_id) as Video | undefined;
+    const video = await videoQueries.getById.get(post.video_id) as Video | undefined;
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
     // Publish the post
-    postQueries.publish.run(postId);
+    await postQueries.publish.run(postId);
 
     // Get updated post with published_at timestamp
-    const publishedPost = postQueries.getById.get(postId) as Post;
+    const publishedPost = await postQueries.getById.get(postId) as Post;
 
     // Broadcast Create activity to followers
-    const user = userQueries.get.get() as User | undefined;
-    const followers = followerQueries.getAll.all() as Follower[];
+    const user = await userQueries.get.get() as User | undefined;
+    const followers = await followerQueries.getAll.all() as Follower[];
 
     if (user && followers.length > 0) {
       try {

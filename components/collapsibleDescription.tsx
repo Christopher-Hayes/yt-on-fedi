@@ -24,7 +24,7 @@ export default function CollapsibleDescription({
         {description}
         {uploadDate && (
           <span className="block text-sm font-bold text-muted-foreground mt-2">
-            {uploadDate}
+            Uploaded to YouTube on {uploadDate}.
           </span>
         )}
       </div>

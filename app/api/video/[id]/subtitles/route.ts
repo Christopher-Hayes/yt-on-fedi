@@ -4,7 +4,7 @@ import {
   videoQueries,
   type Subtitle,
   type Video,
-} from "@/util/database";
+} from "@/util/databaseD1";
 import { getCaptions } from "@/util/cloudflareStream";
 
 export async function GET(
@@ -20,7 +20,7 @@ export async function GET(
     }
 
     // Get video to find Cloudflare UID
-    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    const video = await videoQueries.getById.get(videoId) as Video | undefined;
     if (!video || !video.cloudflare_uid) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
@@ -40,7 +40,7 @@ export async function GET(
     } catch (error) {
       console.error("Error fetching captions from Cloudflare:", error);
       // Fallback to database (for backwards compatibility with old videos)
-      const subtitles = subtitleQueries.getByVideoId.all(videoId) as Subtitle[];
+      const subtitles = await subtitleQueries.getByVideoId.all(videoId) as Subtitle[];
 
       return NextResponse.json({
         subtitles: subtitles.map((subtitle) => ({

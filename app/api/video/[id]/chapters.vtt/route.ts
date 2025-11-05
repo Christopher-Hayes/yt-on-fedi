@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { chapterQueries, type Chapter } from "@/util/database";
+import { chapterQueries, type Chapter } from "@/util/databaseD1";
 
 /**
  * Convert seconds to WebVTT timestamp format (HH:MM:SS.mmm)
@@ -43,7 +43,7 @@ export async function GET(
     }
 
     // Get chapters from database
-    const chapters = chapterQueries.getByVideoId.all(videoId) as Chapter[];
+    const chapters = await chapterQueries.getByVideoId.all(videoId) as Chapter[];
 
     if (chapters.length === 0) {
       return new NextResponse("WEBVTT\n\n", {

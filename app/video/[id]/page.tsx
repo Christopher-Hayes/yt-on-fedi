@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { videoQueries, postQueries, type Video, type Post } from "@/util/database";
+import { videoQueries, postQueries, type Video, type Post } from "@/util/databaseD1";
 import type { Metadata } from "next";
 import VideoPlayer from "./VideoPlayer";
 import CollapsibleDescription from "@/components/collapsibleDescription";
@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Video Not Found" };
   }
 
-  const video = videoQueries.getById.get(videoId) as Video | undefined;
-  const post = video ? (postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
+  const video = await videoQueries.getById.get(videoId) as Video | undefined;
+  const post = video ? (await postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
 
   if (!video || !post || !post.is_published) {
     return { title: "Video Not Found" };
@@ -53,8 +53,8 @@ export default async function VideoPage({ params }: Props) {
     notFound();
   }
 
-  const video = videoQueries.getById.get(videoId) as Video | undefined;
-  const post = video ? (postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
+  const video = await videoQueries.getById.get(videoId) as Video | undefined;
+  const post = video ? (await postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
 
   if (!video || !post || !post.is_published || video.status !== "ready") {
     notFound();

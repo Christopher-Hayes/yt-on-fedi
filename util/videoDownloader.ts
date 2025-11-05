@@ -1,7 +1,7 @@
 import youtubedl from "youtube-dl-exec";
 import path from "node:path";
 import fs from "node:fs";
-import { videoQueries, chapterQueries, subtitleQueries } from "./database";
+import { videoQueries, chapterQueries, subtitleQueries } from "./databaseD1";
 import {
   uploadAndProcessVideo,
   uploadCaption,
@@ -229,7 +229,7 @@ async function processSubtitles(
 
         // Save to database for reference (even though we'll fetch from Stream)
         // This helps us track which captions are available without API calls
-        subtitleQueries.create.run(
+        await subtitleQueries.create.run(
           videoId,
           lang,
           caption.label,
@@ -259,21 +259,21 @@ async function processSubtitles(
 /**
  * Save chapters to database from metadata
  */
-function saveChapters(
+async function saveChapters(
   videoId: number,
   chapters: YouTubeInfo["chapters"],
-): void {
+): Promise<void> {
   try {
     if (!chapters || chapters.length === 0) {
       return;
     }
 
     // Clear existing chapters
-    chapterQueries.deleteByVideoId.run(videoId);
+    await chapterQueries.deleteByVideoId.run(videoId);
 
     // Insert new chapters
     for (const chapter of chapters) {
-      chapterQueries.create.run(
+      await chapterQueries.create.run(
         videoId,
         chapter.title,
         chapter.start_time,
@@ -300,8 +300,8 @@ export async function downloadVideo(
 
   try {
     // Update status to downloading
-    videoQueries.updateStatus.run("downloading", null, videoId);
-    videoQueries.updateProgress.run(0, videoId);
+    await videoQueries.updateStatus.run("downloading", null, videoId);
+    await videoQueries.updateProgress.run(0, videoId);
 
     const outputPath = path.join(TEMP_VIDEOS_DIR, `${youtubeId}.mp4`);
     tempFilePath = outputPath;
@@ -355,7 +355,10 @@ export async function downloadVideo(
           // Download is 50% of total progress (other 50% is Cloudflare upload)
           if (progress !== lastProgress && progress >= 0 && progress <= 100) {
             lastProgress = progress;
-            videoQueries.updateProgress.run(Math.floor(progress / 2), videoId);
+            // Note: Fire and forget - don't await to avoid blocking progress updates
+            videoQueries.updateProgress
+              .run(Math.floor(progress / 2), videoId)
+              .catch(console.error);
           }
         }
       }
@@ -374,7 +377,10 @@ export async function downloadVideo(
 
           if (progress !== lastProgress && progress >= 0 && progress <= 100) {
             lastProgress = progress;
-            videoQueries.updateProgress.run(Math.floor(progress / 2), videoId);
+            // Note: Fire and forget - don't await to avoid blocking progress updates
+            videoQueries.updateProgress
+              .run(Math.floor(progress / 2), videoId)
+              .catch(console.error);
           }
         }
       }
@@ -386,8 +392,8 @@ export async function downloadVideo(
     console.log(`✅ Downloaded video to temporary location: ${outputPath}`);
 
     // Update status to processing (uploading to Cloudflare)
-    videoQueries.updateStatus.run("processing", null, videoId);
-    videoQueries.updateProgress.run(50, videoId);
+    await videoQueries.updateStatus.run("processing", null, videoId);
+    await videoQueries.updateProgress.run(50, videoId);
 
     // Upload to Cloudflare Stream
     console.log("📤 Uploading video to Cloudflare Stream...");
@@ -400,7 +406,10 @@ export async function downloadVideo(
       (progress, stage) => {
         // Cloudflare progress is the second 50% (50-100%)
         const totalProgress = 50 + Math.floor(progress / 2);
-        videoQueries.updateProgress.run(totalProgress, videoId);
+        // Note: Fire and forget - don't await to avoid blocking progress updates
+        videoQueries.updateProgress
+          .run(totalProgress, videoId)
+          .catch(console.error);
         console.log(`${stage}: ${progress}% (total: ${totalProgress}%)`);
       },
     );
@@ -413,7 +422,7 @@ export async function downloadVideo(
     await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
 
     // Update database with Cloudflare Stream info
-    videoQueries.updateCloudflareInfo.run(
+    await videoQueries.updateCloudflareInfo.run(
       cloudflareMetadata.uid,
       cloudflareMetadata.playbackHls,
       cloudflareMetadata.playbackDash,
@@ -430,7 +439,7 @@ export async function downloadVideo(
     console.error(`Error downloading video ${videoId}:`, error);
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
-    videoQueries.updateStatus.run("error", errorMessage, videoId);
+    await videoQueries.updateStatus.run("error", errorMessage, videoId);
 
     // Clean up temporary file on error
     if (tempFilePath && fs.existsSync(tempFilePath)) {
@@ -452,7 +461,7 @@ export async function downloadVideo(
 export async function processVideo(videoId: number, youtubeUrl: string) {
   try {
     // Mark as processing
-    videoQueries.updateStatus.run("processing", null, videoId);
+    await videoQueries.updateStatus.run("processing", null, videoId);
 
     // Fetch metadata first
     const metadata = await fetchVideoMetadata(youtubeUrl);
@@ -467,7 +476,7 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
     }
 
     // Update video with metadata
-    videoQueries.updateMetadata.run(
+    await videoQueries.updateMetadata.run(
       metadata.title,
       metadata.description,
       metadata.thumbnail,
@@ -483,7 +492,7 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
 
     // Save chapters if available
     if (metadata.chapters) {
-      saveChapters(videoId, metadata.chapters);
+      await saveChapters(videoId, metadata.chapters);
     }
 
     // Start download
@@ -496,7 +505,7 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
     console.error(`Error processing video ${videoId}:`, error);
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
-    videoQueries.updateStatus.run("error", errorMessage, videoId);
+    await videoQueries.updateStatus.run("error", errorMessage, videoId);
     // Don't re-throw - we've already handled the error by updating the database
   }
 }

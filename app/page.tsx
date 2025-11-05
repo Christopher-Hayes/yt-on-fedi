@@ -1,12 +1,12 @@
-import { postQueries, userQueries, type User } from "@/util/database";
+import { postQueries, userQueries, type User } from "@/util/databaseD1";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export default async function Home() {
-  const publishedPosts = postQueries.getPublished.all();
-  const user = userQueries.get.get() as User | undefined;
+  const publishedPosts = await postQueries.getPublished.all();
+  const user = await userQueries.get.get() as User | undefined;
 
   return (
     <div className="min-h-screen">

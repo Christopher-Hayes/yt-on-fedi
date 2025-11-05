@@ -1,0 +1,417 @@
+/**
+ * Cloudflare D1 Database Interface
+ *
+ * This module provides an async interface to D1 that mirrors the SQLite interface
+ * from database.ts. All query methods return Promises.
+ *
+ * Usage:
+ * ```typescript
+ * import { videoQueries } from "@/util/databaseD1";
+ *
+ * const video = await videoQueries.getById.get(videoId);
+ * const videos = await videoQueries.getAll.all();
+ * ```
+ */
+
+import { createD1Client, type D1Query } from "./cloudflareD1";
+
+// Re-export types from database.ts
+export type {
+  VideoStatus,
+  Video,
+  Post,
+  User,
+  Follower,
+  Chapter,
+  Subtitle,
+} from "./database";
+
+/**
+ * Helper to create a query executor
+ */
+interface QueryExecutor<T = unknown> {
+  get: (
+    ...params: Array<string | number | boolean | null>
+  ) => Promise<T | undefined>;
+  all: (...params: Array<string | number | boolean | null>) => Promise<T[]>;
+  run: (
+    ...params: Array<string | number | boolean | null>
+  ) => Promise<{ lastInsertRowid: number; changes: number }>;
+}
+
+function createQueryExecutor<T = unknown>(sql: string): QueryExecutor<T> {
+  const d1 = createD1Client();
+
+  return {
+    async get(...params) {
+      const query: D1Query = { sql, params };
+      const result = await d1.query<T>(query);
+      return result.results[0];
+    },
+
+    async all(...params) {
+      const query: D1Query = { sql, params };
+      const result = await d1.query<T>(query);
+      return result.results;
+    },
+
+    async run(...params) {
+      const query: D1Query = { sql, params };
+      const result = await d1.query(query);
+      return {
+        lastInsertRowid: result.meta.last_row_id,
+        changes: result.meta.changes,
+      };
+    },
+  };
+}
+
+/**
+ * Initialize D1 database schema
+ */
+export async function initDatabase(): Promise<void> {
+  const d1 = createD1Client();
+
+  // Users table (single user system)
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      bio TEXT,
+      avatar_url TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Videos table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS videos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      youtube_url TEXT NOT NULL,
+      youtube_id TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      description TEXT,
+      thumbnail_url TEXT,
+      duration INTEGER,
+      uploader TEXT,
+      channel TEXT,
+      channel_id TEXT,
+      channel_url TEXT,
+      channel_avatar_url TEXT,
+      upload_date TEXT,
+      file_path TEXT,
+      file_size INTEGER,
+      cloudflare_uid TEXT,
+      cloudflare_playback_hls TEXT,
+      cloudflare_playback_dash TEXT,
+      cloudflare_thumbnail TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      download_progress INTEGER,
+      error_message TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Posts table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      video_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      published_at TEXT,
+      ap_id TEXT NOT NULL UNIQUE,
+      ap_url TEXT NOT NULL,
+      is_published INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+    )
+  `);
+
+  // Followers table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS followers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_id TEXT NOT NULL UNIQUE,
+      inbox_url TEXT NOT NULL,
+      shared_inbox_url TEXT,
+      followed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Chapters table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS chapters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      video_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      start_time REAL NOT NULL,
+      end_time REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+    )
+  `);
+
+  // Subtitles table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS subtitles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      video_id INTEGER NOT NULL,
+      language TEXT NOT NULL,
+      language_name TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      is_auto_generated INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+      UNIQUE(video_id, language)
+    )
+  `);
+
+  // Create indexes
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_videos_youtube_id ON videos(youtube_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_posts_video_id ON posts(video_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_posts_published ON posts(is_published)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_followers_actor_id ON followers(actor_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_chapters_video_id ON chapters(video_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_subtitles_video_id ON subtitles(video_id)",
+  );
+
+  // Create default user if not exists
+  const userCount = await d1.query<{ count: number }>({
+    sql: "SELECT COUNT(*) as count FROM users",
+  });
+
+  if (userCount.results[0]?.count === 0) {
+    const username = process.env.ACTOR_USERNAME || "videos";
+    const displayName = process.env.ACTOR_DISPLAY_NAME || "Video Bot";
+    await d1.query({
+      sql: "INSERT INTO users (username, display_name, bio) VALUES (?, ?, ?)",
+      params: [
+        username,
+        displayName,
+        "Sharing YouTube videos on the fediverse 🎥",
+      ],
+    });
+    console.log(`Created default user: @${username}`);
+  }
+}
+
+// Video operations
+export const videoQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO videos (youtube_url, youtube_id, title, description, thumbnail_url, duration, uploader, channel, upload_date, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `),
+
+  getById: createQueryExecutor("SELECT * FROM videos WHERE id = ?"),
+
+  getByYoutubeId: createQueryExecutor(
+    "SELECT * FROM videos WHERE youtube_id = ?",
+  ),
+
+  getAll: createQueryExecutor(`
+    SELECT * FROM videos 
+    ORDER BY created_at DESC
+  `),
+
+  updateStatus: createQueryExecutor(`
+    UPDATE videos 
+    SET status = ?, error_message = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateProgress: createQueryExecutor(`
+    UPDATE videos 
+    SET download_progress = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateFileInfo: createQueryExecutor(`
+    UPDATE videos 
+    SET file_path = ?, file_size = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateCloudflareInfo: createQueryExecutor(`
+    UPDATE videos 
+    SET cloudflare_uid = ?, cloudflare_playback_hls = ?, cloudflare_playback_dash = ?, cloudflare_thumbnail = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateMetadata: createQueryExecutor(`
+    UPDATE videos 
+    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, uploader = ?, channel = ?, channel_id = ?, channel_url = ?, channel_avatar_url = ?, upload_date = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  resetToPending: createQueryExecutor(`
+    UPDATE videos 
+    SET status = 'pending', error_message = NULL, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  delete: createQueryExecutor("DELETE FROM videos WHERE id = ?"),
+};
+
+// Post operations
+export const postQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO posts (video_id, content, ap_id, ap_url)
+    VALUES (?, ?, ?, ?)
+  `),
+
+  getById: createQueryExecutor("SELECT * FROM posts WHERE id = ?"),
+
+  getByApId: createQueryExecutor("SELECT * FROM posts WHERE ap_id = ?"),
+
+  getByVideoId: createQueryExecutor("SELECT * FROM posts WHERE video_id = ?"),
+
+  getPublished: createQueryExecutor(`
+    SELECT p.*, v.* 
+    FROM posts p
+    JOIN videos v ON p.video_id = v.id
+    WHERE p.is_published = 1
+    ORDER BY p.published_at DESC
+  `),
+
+  updateContent: createQueryExecutor(`
+    UPDATE posts 
+    SET content = ?
+    WHERE video_id = ?
+  `),
+
+  publish: createQueryExecutor(`
+    UPDATE posts 
+    SET is_published = 1, published_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  unpublish: createQueryExecutor(`
+    UPDATE posts 
+    SET is_published = 0, published_at = NULL
+    WHERE id = ?
+  `),
+
+  delete: createQueryExecutor("DELETE FROM posts WHERE id = ?"),
+};
+
+// User operations
+export const userQueries = {
+  get: createQueryExecutor("SELECT * FROM users LIMIT 1"),
+
+  update: createQueryExecutor(`
+    UPDATE users 
+    SET username = ?, display_name = ?, bio = ?, avatar_url = ?
+    WHERE id = ?
+  `),
+};
+
+// Follower operations
+export const followerQueries = {
+  add: createQueryExecutor(`
+    INSERT INTO followers (actor_id, inbox_url, shared_inbox_url)
+    VALUES (?, ?, ?)
+    ON CONFLICT(actor_id) DO NOTHING
+  `),
+
+  remove: createQueryExecutor("DELETE FROM followers WHERE actor_id = ?"),
+
+  getAll: createQueryExecutor(
+    "SELECT * FROM followers ORDER BY followed_at DESC",
+  ),
+
+  getByActorId: createQueryExecutor(
+    "SELECT * FROM followers WHERE actor_id = ?",
+  ),
+
+  count: createQueryExecutor("SELECT COUNT(*) as count FROM followers"),
+};
+
+// Chapter operations
+export const chapterQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO chapters (video_id, title, start_time, end_time)
+    VALUES (?, ?, ?, ?)
+  `),
+
+  getByVideoId: createQueryExecutor(`
+    SELECT * FROM chapters 
+    WHERE video_id = ? 
+    ORDER BY start_time ASC
+  `),
+
+  deleteByVideoId: createQueryExecutor(
+    "DELETE FROM chapters WHERE video_id = ?",
+  ),
+};
+
+// Subtitle operations
+export const subtitleQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO subtitles (video_id, language, language_name, file_path, is_auto_generated)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(video_id, language) DO UPDATE SET
+      language_name = excluded.language_name,
+      file_path = excluded.file_path,
+      is_auto_generated = excluded.is_auto_generated
+  `),
+
+  getByVideoId: createQueryExecutor(`
+    SELECT * FROM subtitles 
+    WHERE video_id = ? 
+    ORDER BY is_auto_generated ASC, language ASC
+  `),
+
+  getByVideoIdAndLanguage: createQueryExecutor(`
+    SELECT * FROM subtitles 
+    WHERE video_id = ? AND language = ?
+  `),
+
+  deleteByVideoId: createQueryExecutor(
+    "DELETE FROM subtitles WHERE video_id = ?",
+  ),
+};
+
+/**
+ * Execute a transaction using D1 batch API
+ *
+ * Note: Unlike SQLite transactions, you must return the queries to execute,
+ * not execute them directly.
+ *
+ * @example
+ * ```typescript
+ * const result = await transaction(async (d1) => {
+ *   return [
+ *     { sql: "INSERT INTO videos (...) VALUES (?, ?)", params: [val1, val2] },
+ *     { sql: "INSERT INTO posts (...) VALUES (?, ?)", params: [val3, val4] }
+ *   ];
+ * });
+ * ```
+ */
+export async function transaction(
+  fn: () => Promise<D1Query[]>,
+): Promise<{ lastInsertRowid: number; changes: number }[]> {
+  const d1 = createD1Client();
+  const queries = await fn();
+  const results = await d1.batch(queries);
+
+  return results.map((r) => ({
+    lastInsertRowid: r.meta.last_row_id,
+    changes: r.meta.changes,
+  }));
+}

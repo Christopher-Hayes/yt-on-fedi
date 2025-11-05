@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { videoQueries, type Video } from "@/util/database";
+import { videoQueries, type Video } from "@/util/databaseD1";
 
 export async function GET(
   request: NextRequest,
@@ -13,7 +13,7 @@ export async function GET(
       return NextResponse.json({ error: "Invalid video ID" }, { status: 400 });
     }
 
-    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    const video = await videoQueries.getById.get(videoId) as Video | undefined;
 
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
