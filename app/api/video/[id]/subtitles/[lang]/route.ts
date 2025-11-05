@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { subtitleQueries, type Subtitle } from "@/util/database";
+import {
+  subtitleQueries,
+  videoQueries,
+  type Subtitle,
+  type Video,
+} from "@/util/database";
+import { getCaptionVTT } from "@/util/cloudflareStream";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -19,7 +25,34 @@ export async function GET(
       return NextResponse.json({ error: "Invalid video ID" }, { status: 400 });
     }
 
-    // Get subtitle from database
+    // Get video to find Cloudflare UID
+    const video = videoQueries.getById.get(videoId) as Video | undefined;
+    if (!video) {
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
+    // Try to fetch from Cloudflare Stream first
+    if (video.cloudflare_uid) {
+      try {
+        const vttContent = await getCaptionVTT(video.cloudflare_uid, lang);
+
+        // Return VTT file with proper content type
+        return new NextResponse(vttContent, {
+          headers: {
+            "Content-Type": "text/vtt",
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+        });
+      } catch (cloudflareError) {
+        console.warn(
+          `Failed to fetch caption from Cloudflare for ${lang}, falling back to local:`,
+          cloudflareError,
+        );
+        // Fall through to local file handling below
+      }
+    }
+
+    // Fallback: Get subtitle from database and serve from local file
     const subtitle = subtitleQueries.getByVideoIdAndLanguage.get(
       videoId,
       lang,
@@ -33,7 +66,18 @@ export async function GET(
     }
 
     // Read subtitle file from configured directory
-    // file_path is like "/subtitles/videoId.lang.vtt"
+    // file_path is like "/subtitles/videoId.lang.vtt" or "cloudflare:uid:lang"
+    if (subtitle.file_path.startsWith("cloudflare:")) {
+      // This subtitle should be on Cloudflare Stream
+      return NextResponse.json(
+        {
+          error:
+            "Caption should be available on Cloudflare Stream but fetch failed",
+        },
+        { status: 404 },
+      );
+    }
+
     const fileName = path.basename(subtitle.file_path);
     const filePath = path.join(SUBTITLES_DIR, fileName);
 

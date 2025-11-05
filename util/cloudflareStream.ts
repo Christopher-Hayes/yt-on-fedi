@@ -287,6 +287,152 @@ export async function deleteVideo(uid: string): Promise<void> {
 }
 
 /**
+ * Upload a caption/subtitle file to Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @param language - BCP 47 language code (e.g., "en", "es", "fr")
+ * @param vttFilePath - Path to the WebVTT subtitle file
+ * @returns Caption metadata
+ */
+export async function uploadCaption(
+  uid: string,
+  language: string,
+  vttFilePath: string,
+): Promise<{ language: string; label: string; generated: boolean }> {
+  const accountId = getAccountId();
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+  if (!apiToken) {
+    throw new Error("CLOUDFLARE_API_TOKEN environment variable is required");
+  }
+
+  // Read VTT file content
+  const vttContent = fs.readFileSync(vttFilePath);
+
+  // Create multipart form data manually
+  const boundary = `----WebKitFormBoundary${Date.now()}${Math.random().toString(36)}`;
+  const fileName = path.basename(vttFilePath);
+
+  const formParts = [];
+
+  // Add file part
+  formParts.push(
+    `--${boundary}\r\n`,
+    `Content-Disposition: form-data; name="file"; filename="${fileName}"\r\n`,
+    `Content-Type: text/vtt\r\n\r\n`,
+  );
+
+  const header = Buffer.from(formParts.join(""));
+  const footer = Buffer.from(`\r\n--${boundary}--\r\n`);
+
+  // Combine all parts
+  const body = Buffer.concat([header, vttContent, footer]);
+
+  // Upload caption using direct fetch (multipart/form-data required)
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/${uid}/captions/${language}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "Content-Length": body.length.toString(),
+      },
+      body: body,
+    },
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Failed to upload caption: ${response.status} - ${errorText}`,
+    );
+  }
+
+  const result = await response.json();
+  const caption = result.result;
+
+  return {
+    language: caption.language || language,
+    label: caption.label || language.toUpperCase(),
+    generated: caption.generated || false,
+  };
+}
+
+/**
+ * Get all captions for a video from Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @returns Array of caption metadata
+ */
+export async function getCaptions(uid: string): Promise<
+  Array<{
+    language: string;
+    label: string;
+    generated: boolean;
+    status?: string;
+  }>
+> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  const captions = [];
+
+  // The SDK returns an async iterator
+  for await (const caption of client.stream.captions.get(uid, {
+    account_id: accountId,
+  })) {
+    captions.push({
+      language: caption.language || "",
+      label: caption.label || "",
+      generated: caption.generated || false,
+      status: caption.status,
+    });
+  }
+
+  return captions;
+}
+
+/**
+ * Get caption WebVTT content from Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @param language - BCP 47 language code
+ * @returns WebVTT content as a string
+ */
+export async function getCaptionVTT(
+  uid: string,
+  language: string,
+): Promise<string> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  const vtt = await client.stream.captions.language.vtt.get(uid, language, {
+    account_id: accountId,
+  });
+
+  return vtt;
+}
+
+/**
+ * Delete a caption from Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @param language - BCP 47 language code
+ */
+export async function deleteCaption(
+  uid: string,
+  language: string,
+): Promise<void> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  await client.stream.captions.language.delete(uid, language, {
+    account_id: accountId,
+  });
+}
+
+/**
  * Upload a video file to Cloudflare Stream (complete workflow)
  *
  * This combines TUS upload and waitForVideoReady into a single convenient function.

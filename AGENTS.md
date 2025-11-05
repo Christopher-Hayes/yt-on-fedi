@@ -353,6 +353,16 @@ node scripts/reset-stuck-video.js <video-id>
 
 # Process existing subtitle files
 node scripts/process-existing-subtitles.js
+
+# Migrate existing avatars to Cloudflare R2
+pnpm migrate-avatars-to-r2
+# Or with deletion of local files after successful upload:
+pnpm migrate-avatars-to-r2 -- --delete-local
+
+# Migrate existing captions/subtitles to Cloudflare Stream
+pnpm migrate-captions-to-stream
+# Or with deletion of local files after successful upload:
+pnpm migrate-captions-to-stream -- --delete-local
 ```
 
 ## Environment Configuration
@@ -363,9 +373,14 @@ node scripts/process-existing-subtitles.js
 # Server domain for ActivityPub federation (REQUIRED)
 SERVER_DOMAIN=your-domain.com
 
-# Cloudflare Stream configuration (REQUIRED)
+# Cloudflare Stream configuration for video hosting (REQUIRED)
 CLOUDFLARE_ACCOUNT_ID=<your-cloudflare-account-id>
 CLOUDFLARE_API_TOKEN=<your-cloudflare-api-token>
+
+# Cloudflare R2 configuration for static assets (avatars, etc.) (REQUIRED)
+# Uses the same CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN as Stream
+CLOUDFLARE_R2_BUCKET_NAME=yt-on-fedi-assets  # Name of your R2 bucket (default: yt-on-fedi-assets)
+CLOUDFLARE_R2_PUBLIC_URL=https://assets.your-domain.com  # Optional: Custom domain for R2 bucket
 
 # Admin password hash (REQUIRED)
 ADMIN_PASSWORD_HASH=<bcrypt-hash-of-password>
@@ -399,10 +414,30 @@ BIO="Sharing videos on the fediverse"
    - Go to https://dash.cloudflare.com/profile/api-tokens
    - Click "Create Token"
    - Use "Edit Cloudflare Stream" template
-   - Required permissions: Stream Write + Stream Read
+   - Required permissions: Stream Write + Stream Read + Workers R2 Storage Write + Workers R2 Storage Read
    - Copy and save the token securely
 
 See `CLOUDFLARE-STREAM-MIGRATION.md` for detailed setup instructions.
+
+### Cloudflare R2 Setup
+
+Cloudflare R2 is used to store static assets like channel avatars and thumbnails. It uses the same API token and account ID as Cloudflare Stream.
+
+1. **Create R2 Bucket** (optional - the app will create it automatically)
+   - Go to https://dash.cloudflare.com/
+   - Navigate to R2
+   - Click "Create bucket"
+   - Name it (e.g., `yt-on-fedi-assets`)
+   - Choose a location hint
+
+2. **Enable Public Access** (optional - for custom domain)
+   - Configure a custom domain for your R2 bucket
+   - Set `CLOUDFLARE_R2_PUBLIC_URL` in `.env.local`
+   - Or use the default R2.dev URL (public access must be enabled on bucket)
+
+3. **Environment Variables**
+   - `CLOUDFLARE_R2_BUCKET_NAME` - Name of your R2 bucket (default: `yt-on-fedi-assets`)
+   - `CLOUDFLARE_R2_PUBLIC_URL` - (Optional) Custom domain for R2 bucket
 
 ### Setup Steps
 
@@ -417,9 +452,11 @@ See `CLOUDFLARE-STREAM-MIGRATION.md` for detailed setup instructions.
    # Edit .env.local with your configuration
    ```
 
-3. **Configure Cloudflare Stream**
+3. **Configure Cloudflare**
    - Add CLOUDFLARE_ACCOUNT_ID to .env.local
-   - Add CLOUDFLARE_API_TOKEN to .env.local
+   - Add CLOUDFLARE_API_TOKEN to .env.local (with Stream + R2 permissions)
+   - Add CLOUDFLARE_R2_BUCKET_NAME to .env.local (optional, defaults to `yt-on-fedi-assets`)
+   - Add CLOUDFLARE_R2_PUBLIC_URL to .env.local (optional, for custom domain)
 
 4. **Generate admin password**
    ```bash
@@ -432,7 +469,13 @@ See `CLOUDFLARE-STREAM-MIGRATION.md` for detailed setup instructions.
    node scripts/migrate-cloudflare-stream.js
    ```
 
-6. **Initialize database** (automatic on first run)
+6. **Migrate existing avatars to R2** (if you have existing local avatars)
+   ```bash
+   pnpm migrate-avatars-to-r2
+   # Or with deletion of local files: pnpm migrate-avatars-to-r2 -- --delete-local
+   ```
+
+7. **Initialize database** (automatic on first run)
    - Database and tables created automatically
    - User record seeded from environment variables
 
