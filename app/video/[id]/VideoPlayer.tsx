@@ -18,7 +18,7 @@ import {
   useMediaState,
 } from "@vidstack/react";
 import "@vidstack/react/player/styles/base.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 interface VideoPlayerProps {
   videoId: number;
@@ -48,6 +48,10 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [isVideoVisible, setIsVideoVisible] = useState(false);
+  const [isOverlayClicked, setIsOverlayClicked] = useState(false);
+  const playerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Fetch available subtitles
@@ -75,111 +79,191 @@ export default function VideoPlayer({
     );
   }
 
+  const handleOverlayClick = () => {
+    setIsOverlayClicked(true);
+    // Start video fade-in immediately to overlap with overlay fade-out
+    setIsVideoVisible(true);
+    // Small delay before hiding overlay and starting playback
+    setTimeout(() => {
+      setHasInteracted(true);
+      // Trigger play on the video player
+      if (playerRef.current) {
+        const videoElement = playerRef.current.querySelector("video");
+        if (videoElement) {
+          videoElement.play();
+        }
+      }
+    }, 400); // Slightly longer to ensure smooth transition
+  };
+
   return (
     <div className="relative w-full max-h-[70vh]">
-      <MediaPlayer
-        src={{
-          src: videoSource,
-          type: videoType,
-        }}
-        playsInline
-        aspectRatio="16/9"
-        className="w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center"
-      >
-        <MediaProvider>
-          <Poster
-            className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100"
-            src={cloudflareThumbnail || `/api/video/${videoId}/thumbnail`}
-            alt="Video thumbnail"
-          />
-          {subtitles.map((subtitle) => (
-            <Track
-              key={subtitle.language}
-              src={subtitle.src}
-              kind="subtitles"
-              label={subtitle.languageName}
-              language={subtitle.language}
-              default={subtitle.language === "en"}
-            />
-          ))}
-          {chapters.length > 0 && (
-            <Track
-              src={`/api/video/${videoId}/chapters.vtt`}
-              kind="chapters"
-              language="en"
-              default
-            />
-          )}
-        </MediaProvider>
+      {/* Custom Pre-Play Overlay */}
+      {!hasInteracted && (
+        <div
+          onClick={handleOverlayClick}
+          className={`absolute inset-0 z-50 cursor-pointer flex items-center justify-center transition-opacity duration-300 ${isOverlayClicked ? "opacity-0" : "opacity-100"
+            }`}
+        >
+          {/* Smaller video-shaped border with controls hint */}
+          <div
+            className={`relative aspect-video rounded-3xl border-[6px] border-white flex flex-col items-center justify-center transition-all duration-300 ${isOverlayClicked
+              ? "w-full scale-100"
+              : "w-[70%] md:w-[60%] hover:scale-105"
+              }`}
+          >
+            {/* Play Video Button */}
+            <div className="flex-1 flex items-center justify-center">
+              <button className="flex items-center gap-3 px-6 py-3 md:px-8 md:py-4 border-4 border-white rounded-full text-white font-bold text-lg md:text-xl transition-colors">
+                <svg
+                  className="w-6 h-6 md:w-8 md:h-8"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                <span>Play Video</span>
+              </button>
+            </div>
 
-        <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-32 aria-hidden:hidden" />
+            {/* Bottom Control Icons (decorative, stylized) */}
+            <div className="absolute bottom-4 left-0 right-0 flex items-center px-4 md:px-6">
+              {/* Left side controls */}
+              <div className="flex items-center gap-2 md:gap-3">
+                {/* Stylized Play icon */}
+                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                {/* Stylized Volume icon */}
+                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                </svg>
+              </div>
 
-        <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
-          <Gesture
-            className="flex-1"
-            event="pointerup"
-            action="toggle:paused"
-          />
-          <Controls.Group className="flex w-full items-center px-4 pb-2">
-            <TimeSlider.Root className="group relative mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
-              {chapters.length > 0 ? (
-                <TimeSlider.Chapters className="relative flex h-1 w-full items-center rounded-sm">
-                  {(cues, forwardRef) =>
-                    cues.map((cue) => (
-                      <div
-                        className="relative h-full flex-1 first:rounded-l-sm last:rounded-r-sm"
-                        key={cue.startTime}
-                        ref={forwardRef}
-                      >
-                        <TimeSlider.Track className="relative h-full w-full bg-white/30">
-                          <TimeSlider.TrackFill className="absolute z-10 h-full w-[var(--chapter-fill)] rounded-sm bg-red-500" />
-                        </TimeSlider.Track>
-                      </div>
-                    ))
-                  }
-                </TimeSlider.Chapters>
-              ) : (
-                <TimeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
-                  <TimeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-red-500" />
-                </TimeSlider.Track>
-              )}
-              <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
-                <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white">
-                  {chapters.length > 0 && <TimeSlider.ChapterTitle className="mb-1" />}
-                  <TimeSlider.Value className="text-white/70 font-mono" />
-                </div>
-              </TimeSlider.Preview>
-              <TimeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
-            </TimeSlider.Root>
-          </Controls.Group>
-          <Controls.Group className="flex w-full items-center px-4 pb-4">
-            <PlayButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-              <PlayButtonIcon />
-            </PlayButton>
-            <MuteButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-              <VolumeIcon />
-            </MuteButton>
-            <VolumeSlider.Root className="group relative mx-2 inline-flex h-10 w-24 cursor-pointer touch-none select-none items-center outline-none">
-              <VolumeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
-                <VolumeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-white" />
-              </VolumeSlider.Track>
-              <VolumeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-2 ring-white/50 transition-opacity group-hover:opacity-100" />
-            </VolumeSlider.Root>
-            <Time className="text-sm text-white" type="current" />
-            <span className="px-1 text-sm text-white/70">/</span>
-            <Time className="text-sm text-white" type="duration" />
-            <div className="flex-1" />
-            {subtitles.length > 0 && (
-              <CaptionButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                <CaptionsIcon />
-              </CaptionButton>
+              {/* Progress bar hint (center) */}
+              <div className="flex-1 h-1.5 bg-white rounded-full mx-3 md:mx-4" />
+
+              {/* Right side controls */}
+              <div className="flex items-center">
+                {/* Stylized Fullscreen icon */}
+                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div ref={playerRef}>
+        <MediaPlayer
+          src={{
+            src: videoSource,
+            type: videoType,
+          }}
+          playsInline
+          aspectRatio="16/9"
+          className={`w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
+            }`}
+          autoPlay={hasInteracted}
+        >
+          <MediaProvider>
+            <Poster
+              className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100"
+              src={cloudflareThumbnail || `/api/video/${videoId}/thumbnail`}
+              alt="Video thumbnail"
+            />
+            {subtitles.map((subtitle) => (
+              <Track
+                key={subtitle.language}
+                src={subtitle.src}
+                kind="subtitles"
+                label={subtitle.languageName}
+                language={subtitle.language}
+                default={subtitle.language === "en"}
+              />
+            ))}
+            {chapters.length > 0 && (
+              <Track
+                src={`/api/video/${videoId}/chapters.vtt`}
+                kind="chapters"
+                language="en"
+                default
+              />
             )}
-            <FullscreenButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-              <FullscreenIcon />
-            </FullscreenButton>
-          </Controls.Group>
-        </Controls.Root>
-      </MediaPlayer>
+          </MediaProvider>
+
+          <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-32 aria-hidden:hidden" />
+
+          <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
+            <Gesture
+              className="flex-1"
+              event="pointerup"
+              action="toggle:paused"
+            />
+            <Controls.Group className="flex w-full items-center px-4 pb-2">
+              <TimeSlider.Root className="group relative mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
+                {chapters.length > 0 ? (
+                  <TimeSlider.Chapters className="relative flex h-1 w-full items-center rounded-sm">
+                    {(cues, forwardRef) =>
+                      cues.map((cue) => (
+                        <div
+                          className="relative h-full flex-1 first:rounded-l-sm last:rounded-r-sm"
+                          key={cue.startTime}
+                          ref={forwardRef}
+                        >
+                          <TimeSlider.Track className="relative h-full w-full bg-white/30">
+                            <TimeSlider.TrackFill className="absolute z-10 h-full w-[var(--chapter-fill)] rounded-sm bg-red-500" />
+                          </TimeSlider.Track>
+                        </div>
+                      ))
+                    }
+                  </TimeSlider.Chapters>
+                ) : (
+                  <TimeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
+                    <TimeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-red-500" />
+                  </TimeSlider.Track>
+                )}
+                <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
+                  <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white">
+                    {chapters.length > 0 && <TimeSlider.ChapterTitle className="mb-1" />}
+                    <TimeSlider.Value className="text-white/70 font-mono" />
+                  </div>
+                </TimeSlider.Preview>
+                <TimeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
+              </TimeSlider.Root>
+            </Controls.Group>
+            <Controls.Group className="flex w-full items-center px-4 pb-4">
+              <PlayButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <PlayButtonIcon />
+              </PlayButton>
+              <MuteButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <VolumeIcon />
+              </MuteButton>
+              <VolumeSlider.Root className="group relative mx-2 inline-flex h-10 w-24 cursor-pointer touch-none select-none items-center outline-none">
+                <VolumeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
+                  <VolumeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-white" />
+                </VolumeSlider.Track>
+                <VolumeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-2 ring-white/50 transition-opacity group-hover:opacity-100" />
+              </VolumeSlider.Root>
+              <Time className="text-sm text-white" type="current" />
+              <span className="px-1 text-sm text-white/70">/</span>
+              <Time className="text-sm text-white" type="duration" />
+              <div className="flex-1" />
+              {subtitles.length > 0 && (
+                <CaptionButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                  <CaptionsIcon />
+                </CaptionButton>
+              )}
+              <FullscreenButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <FullscreenIcon />
+              </FullscreenButton>
+            </Controls.Group>
+          </Controls.Root>
+        </MediaPlayer>
+      </div>
     </div>
   );
 }
