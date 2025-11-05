@@ -12,6 +12,7 @@ import {
   isValidYouTubeUrl,
   fetchVideoMetadata,
   downloadVideo,
+  downloadChannelAvatar,
 } from "@/util/videoDownloader";
 import fs from "node:fs";
 import path from "node:path";
@@ -131,6 +132,15 @@ async function processVideoBackground(
     // Fetch metadata first
     const metadata = await fetchVideoMetadata(youtubeUrl);
 
+    // Download channel avatar if we have a channel URL
+    let channelAvatarUrl: string | null = null;
+    if (metadata.channelUrl && metadata.channelId) {
+      channelAvatarUrl = await downloadChannelAvatar(
+        metadata.channelUrl,
+        metadata.channelId,
+      );
+    }
+
     // Update video with metadata
     videoQueries.updateMetadata.run(
       metadata.title,
@@ -139,6 +149,9 @@ async function processVideoBackground(
       metadata.duration,
       metadata.uploader,
       metadata.channel,
+      metadata.channelId,
+      metadata.channelUrl,
+      channelAvatarUrl,
       metadata.uploadDate,
       videoId,
     );

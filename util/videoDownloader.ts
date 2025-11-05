@@ -23,6 +23,8 @@ interface YouTubeInfo {
   id?: string;
   uploader?: string;
   channel?: string;
+  channel_id?: string;
+  channel_url?: string;
   upload_date?: string;
   chapters?: Array<{
     title: string;
@@ -92,12 +94,55 @@ export async function fetchVideoMetadata(youtubeUrl: string) {
       youtubeId: info.id || extractYouTubeId(youtubeUrl),
       uploader: info.uploader || info.channel || null,
       channel: info.channel || info.uploader || null,
+      channelId: info.channel_id || null,
+      channelUrl: info.channel_url || null,
       uploadDate: info.upload_date || null,
       chapters: info.chapters || null,
     };
   } catch (error) {
     console.error("Error fetching video metadata:", error);
     throw new Error("Failed to fetch video metadata from YouTube");
+  }
+}
+
+/**
+ * Download channel avatar/thumbnail using yt-dlp
+ * Returns the public URL path to the saved avatar
+ */
+export async function downloadChannelAvatar(
+  channelUrl: string,
+  channelId: string,
+): Promise<string | null> {
+  try {
+    const avatarDir = path.join(process.cwd(), "public", "avatars");
+    if (!fs.existsSync(avatarDir)) {
+      fs.mkdirSync(avatarDir, { recursive: true });
+    }
+
+    const outputTemplate = path.join(avatarDir, `${channelId}.%(ext)s`);
+
+    await ytdlp(channelUrl, {
+      writeThumbnail: true,
+      skipDownload: true,
+      playlistItems: "0",
+      output: outputTemplate,
+      noCheckCertificates: true,
+      noWarnings: true,
+      cookiesFromBrowser: COOKIES_BROWSER,
+    } as Record<string, unknown>);
+
+    // Find the downloaded avatar file
+    const files = fs.readdirSync(avatarDir);
+    const avatarFile = files.find((file) => file.startsWith(channelId));
+
+    if (avatarFile) {
+      return `/avatars/${avatarFile}`;
+    }
+
+    return null;
+  } catch (error) {
+    console.error("Error downloading channel avatar:", error);
+    return null;
   }
 }
 
@@ -329,6 +374,15 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
     // Fetch metadata first
     const metadata = await fetchVideoMetadata(youtubeUrl);
 
+    // Download channel avatar if we have a channel URL
+    let channelAvatarUrl: string | null = null;
+    if (metadata.channelUrl && metadata.channelId) {
+      channelAvatarUrl = await downloadChannelAvatar(
+        metadata.channelUrl,
+        metadata.channelId,
+      );
+    }
+
     // Update video with metadata
     videoQueries.updateMetadata.run(
       metadata.title,
@@ -337,6 +391,9 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
       metadata.duration,
       metadata.uploader,
       metadata.channel,
+      metadata.channelId,
+      metadata.channelUrl,
+      channelAvatarUrl,
       metadata.uploadDate,
       videoId,
     );

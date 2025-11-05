@@ -33,6 +33,9 @@ export interface Video {
   duration: number | null;
   uploader: string | null;
   channel: string | null;
+  channel_id: string | null;
+  channel_url: string | null;
+  channel_avatar_url: string | null;
   upload_date: string | null;
   file_path: string | null;
   file_size: number | null;
@@ -133,6 +136,34 @@ export function initDatabase() {
       ALTER TABLE videos ADD COLUMN download_progress INTEGER
     `);
     console.log("✅ Added download_progress column to videos table");
+  } catch (_error) {
+    // Column already exists, ignore error
+  }
+
+  // Migration: Add channel metadata columns if they don't exist
+  try {
+    db.exec(`
+      ALTER TABLE videos ADD COLUMN channel_id TEXT
+    `);
+    console.log("✅ Added channel_id column to videos table");
+  } catch (_error) {
+    // Column already exists, ignore error
+  }
+
+  try {
+    db.exec(`
+      ALTER TABLE videos ADD COLUMN channel_url TEXT
+    `);
+    console.log("✅ Added channel_url column to videos table");
+  } catch (_error) {
+    // Column already exists, ignore error
+  }
+
+  try {
+    db.exec(`
+      ALTER TABLE videos ADD COLUMN channel_avatar_url TEXT
+    `);
+    console.log("✅ Added channel_avatar_url column to videos table");
   } catch (_error) {
     // Column already exists, ignore error
   }
@@ -255,7 +286,7 @@ export const videoQueries = {
 
   updateMetadata: db.prepare(`
     UPDATE videos 
-    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, uploader = ?, channel = ?, upload_date = ?, updated_at = datetime('now')
+    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, uploader = ?, channel = ?, channel_id = ?, channel_url = ?, channel_avatar_url = ?, upload_date = ?, updated_at = datetime('now')
     WHERE id = ?
   `),
 

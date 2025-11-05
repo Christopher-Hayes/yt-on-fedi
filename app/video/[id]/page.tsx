@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { videoQueries, postQueries, type Video, type Post } from "@/util/database";
 import type { Metadata } from "next";
 import VideoPlayer from "./VideoPlayer";
+import CollapsibleDescription from "@/components/collapsibleDescription";
+import ChannelAvatar from "@/components/channelAvatar";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -81,31 +83,47 @@ export default async function VideoPage({ params }: Props) {
   };
 
   return (
-    <div className="min-h-screen">
-      {/* More immersive layout - full width video player */}
-      <div className="w-full bg-black">
-        <div className="max-w-7xl mx-auto">
+    <div
+      className="min-h-screen"
+      style={{
+        backgroundImage: `linear-gradient(
+          160deg,
+          hsl(0deg 0% 0%) 0%,
+          hsl(0deg 100% 3%) 60%,
+          hsl(0deg 100% 3%) 74%,
+          hsl(0deg 100% 3%) 82%,
+          hsl(0deg 100% 3%) 88%,
+          hsl(0deg 100% 3%) 92%,
+          hsl(0deg 100% 3%) 94%,
+          hsl(0deg 100% 3%) 96%,
+          hsl(0deg 100% 3%) 98%,
+          hsl(0deg 100% 3%) 99%,
+          hsl(0deg 100% 3%) 99%,
+          hsl(0deg 100% 3%) 100%,
+          hsl(0deg 100% 4%) 100%
+      );`}}
+    >
+      {/* Video player with padding from top */}
+      <div className="w-full pt-4 md:pt-[5vh]">
+        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mb-4 xl:mb-[2vh] mx-auto px-4 md:px-8">
           <VideoPlayer videoId={videoId} />
         </div>
       </div>
 
       {/* Content below video */}
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
-        {/* Title */}
-        <h1 className="text-2xl md:text-3xl font-bold mb-4">{video.title}</h1>
-
-        {/* Video metadata row */}
-        <div className="flex items-center gap-4 mb-6 text-sm text-muted-foreground">
-          {video.upload_date && (
-            <span>{formatUploadDate(video.upload_date)}</span>
-          )}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
+        {/* Title and Date row */}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
+          <h1 className="text-2xl md:text-3xl font-bold flex-1">{video.title}</h1>
         </div>
 
         {/* YouTube Uploader/Channel Info */}
-        <div className="flex items-center gap-3 mb-6 pb-6 border-b border-border">
-          <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center text-2xl text-primary-foreground font-bold">
-            {(video.uploader || video.channel || 'Y')[0]}
-          </div>
+        <div className="flex items-center gap-3 mb-6 pb-6">
+          <ChannelAvatar
+            channelAvatarUrl={video.channel_avatar_url}
+            uploaderName={video.uploader}
+            channelName={video.channel}
+          />
           <div>
             <div className="font-semibold text-base">
               {video.uploader || video.channel || 'YouTube Channel'}
@@ -116,14 +134,16 @@ export default async function VideoPage({ params }: Props) {
 
         {/* Video Description */}
         {video.description && (
-          <div className="bg-secondary rounded-xl p-4 mb-6">
-            <h2 className="font-semibold mb-2">Description</h2>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{video.description}</p>
+          <div className="mb-6">
+            <CollapsibleDescription
+              description={video.description}
+              uploadDate={formatUploadDate(video.upload_date)}
+            />
           </div>
         )}
 
         {/* Comments placeholder */}
-        <div className="bg-card border border-border rounded-xl p-6 text-center text-muted-foreground">
+        <div className="border border-secondary/50 rounded-xl p-6 text-sm text-center text-muted-foreground">
           <p>Comments from the fediverse will appear here (coming soon)</p>
         </div>
       </div>

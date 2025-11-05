@@ -56,14 +56,14 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
   }, [videoId]);
 
   return (
-    <div className="relative bg-black aspect-video">
+    <div className="relative size-full">
       <MediaPlayer
         src={{
           src: `/api/video/${videoId}`,
           type: "video/mp4",
         }}
         playsInline
-        className="w-full h-full"
+        className="w-full h-full max-h-[70vh] rounded-2xl overflow-hidden flex flex-col justify-center"
       >
         <MediaProvider>
           <Poster
@@ -91,7 +91,7 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
           )}
         </MediaProvider>
 
-        <Captions className="vds-captions absolute left-0 right-0 bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-32 aria-hidden:hidden" />
+        <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-32 aria-hidden:hidden" />
 
         <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
           <Gesture
