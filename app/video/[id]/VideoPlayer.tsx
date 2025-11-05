@@ -56,14 +56,15 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
   }, [videoId]);
 
   return (
-    <div className="relative size-full">
+    <div className="relative w-full max-h-[70vh]">
       <MediaPlayer
         src={{
           src: `/api/video/${videoId}`,
           type: "video/mp4",
         }}
         playsInline
-        className="w-full h-full max-h-[70vh] rounded-2xl overflow-hidden flex flex-col justify-center"
+        aspectRatio="16/9"
+        className="w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center"
       >
         <MediaProvider>
           <Poster
@@ -122,10 +123,10 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
                   <TimeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-red-500" />
                 </TimeSlider.Track>
               )}
-              <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 flex -translate-x-1/2 flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
-                <div className="rounded bg-black/90 px-2 py-1 text-xs text-white">
+              <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
+                <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white">
                   {chapters.length > 0 && <TimeSlider.ChapterTitle className="mb-1" />}
-                  <TimeSlider.Value className="text-white/70" />
+                  <TimeSlider.Value className="text-white/70 font-mono" />
                 </div>
               </TimeSlider.Preview>
               <TimeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
