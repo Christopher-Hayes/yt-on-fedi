@@ -19,13 +19,6 @@ export default async function Home() {
           <p className="text-xl text-muted-foreground mb-6">
             {user?.bio || "YouTube videos on the fediverse"}
           </p>
-          {user && (
-            <Button asChild size="lg" variant="default">
-              <Link href={`/users/${user.username}`}>
-                View Profile
-              </Link>
-            </Button>
-          )}
         </header>
 
         {/* Videos Grid */}
