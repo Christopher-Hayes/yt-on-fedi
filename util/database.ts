@@ -39,6 +39,10 @@ export interface Video {
   upload_date: string | null;
   file_path: string | null;
   file_size: number | null;
+  cloudflare_uid: string | null;
+  cloudflare_playback_hls: string | null;
+  cloudflare_playback_dash: string | null;
+  cloudflare_thumbnail: string | null;
   status: VideoStatus;
   download_progress: number | null;
   error_message: string | null;
@@ -281,6 +285,12 @@ export const videoQueries = {
   updateFileInfo: db.prepare(`
     UPDATE videos 
     SET file_path = ?, file_size = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateCloudflareInfo: db.prepare(`
+    UPDATE videos 
+    SET cloudflare_uid = ?, cloudflare_playback_hls = ?, cloudflare_playback_dash = ?, cloudflare_thumbnail = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
     WHERE id = ?
   `),
 

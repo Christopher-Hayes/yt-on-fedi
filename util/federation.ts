@@ -139,11 +139,23 @@ federation.setOutboxDispatcher(
 
       // Prepare attachments array
       const attachments: FedifyVideo[] = [];
-      if (post.file_path) {
+
+      // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
+      const videoUrl = post.cloudflare_playback_hls || post.file_path;
+      const videoType = post.cloudflare_playback_hls
+        ? "application/x-mpegurl"
+        : "video/mp4";
+
+      if (videoUrl) {
+        // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
+        const finalUrl = post.cloudflare_playback_hls
+          ? videoUrl
+          : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
+
         attachments.push(
           new FedifyVideo({
-            url: new URL(`https://${SERVER_DOMAIN}/api/video/${post.video_id}`),
-            mediaType: "video/mp4",
+            url: new URL(finalUrl),
+            mediaType: videoType,
             name: post.title,
           }),
         );

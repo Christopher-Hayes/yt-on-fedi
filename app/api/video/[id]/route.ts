@@ -3,6 +3,17 @@ import { videoQueries, type Video } from "@/util/database";
 import fs from "node:fs";
 import path from "node:path";
 
+/**
+ * Legacy video streaming endpoint
+ *
+ * NOTE: This endpoint is deprecated in favor of Cloudflare Stream.
+ * It remains for backward compatibility with videos that were uploaded
+ * before the Cloudflare Stream migration. New videos use Cloudflare Stream
+ * and are served directly from their HLS/DASH URLs in the VideoPlayer component.
+ *
+ * For new videos, check video.cloudflare_playback_hls or video.cloudflare_playback_dash.
+ */
+
 const VIDEOS_DIR =
   process.env.VIDEOS_DIRECTORY || path.join(process.cwd(), "public", "videos");
 

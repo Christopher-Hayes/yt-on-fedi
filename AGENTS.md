@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-**YouTube on Fediverse** is a federated video sharing platform that allows you to post YouTube videos from a single-user ActivityPub server. Videos are downloaded using yt-dlp and served locally, allowing fediverse users to watch them without visiting YouTube. Built with Next.js, React, TypeScript, and Tailwind CSS, it uses Fedify for ActivityPub protocol integration.
+**YouTube on Fediverse** is a federated video sharing platform that allows you to post YouTube videos from a single-user ActivityPub server. Videos are downloaded using yt-dlp, uploaded to **Cloudflare Stream** for hosting, and streamed to fediverse users via Cloudflare's global CDN. Built with Next.js, React, TypeScript, and Tailwind CSS, it uses Fedify for ActivityPub protocol integration and Cloudflare Stream for video delivery.
 
-**Current Status**: This is a functional single-user video federation server with admin dashboard, video processing pipeline, and ActivityPub integration.
+**Current Status**: This is a functional single-user video federation server with admin dashboard, video processing pipeline, Cloudflare Stream integration, and ActivityPub integration.
 
 ## Technology Stack
 
@@ -18,7 +18,8 @@
 ### Key Libraries
 - **@fedify/fedify** - ActivityPub protocol implementation for fediverse integration
 - **youtube-dl-exec** - YouTube video downloading via yt-dlp
-- **@vidstack/react** - Advanced video player with subtitles and chapters
+- **cloudflare** - Cloudflare Stream API SDK for video hosting and delivery
+- **@vidstack/react** - Advanced video player with HLS/DASH support, subtitles, and chapters
 - **better-sqlite3** - SQLite database for videos, posts, and followers
 - **next-auth** - Authentication system for admin access
 - **bcrypt** - Password hashing for admin security
@@ -128,12 +129,14 @@ The SQLite database (`data/app.db`) contains:
 
 1. **Admin submits YouTube URL** via dashboard
 2. **Video record created** with "pending" status
-3. **yt-dlp downloads video** with metadata extraction
+3. **yt-dlp downloads video** temporarily with metadata extraction
 4. **Metadata saved** (title, description, thumbnail, duration, chapters, subtitles)
-5. **Video status** updates: pending → downloading → processing → ready
-6. **Post created** and linked to video
-7. **Admin publishes** post to federate via ActivityPub
-8. **Video streams** to users via range-request-capable endpoint
+5. **Video uploaded to Cloudflare Stream** via direct upload API
+6. **Video status** updates: pending → downloading → processing → ready
+7. **Temporary local file deleted** after successful upload
+8. **Post created** and linked to video
+9. **Admin publishes** post to federate via ActivityPub
+10. **Video streams** to users via Cloudflare Stream HLS/DASH URLs
 
 ### ActivityPub Integration
 
@@ -360,6 +363,10 @@ node scripts/process-existing-subtitles.js
 # Server domain for ActivityPub federation (REQUIRED)
 SERVER_DOMAIN=your-domain.com
 
+# Cloudflare Stream configuration (REQUIRED)
+CLOUDFLARE_ACCOUNT_ID=<your-cloudflare-account-id>
+CLOUDFLARE_API_TOKEN=<your-cloudflare-api-token>
+
 # Admin password hash (REQUIRED)
 ADMIN_PASSWORD_HASH=<bcrypt-hash-of-password>
 
@@ -369,7 +376,7 @@ NEXTAUTH_URL=https://your-domain.com
 
 # Optional: Custom paths
 DATABASE_PATH=/path/to/app.db
-VIDEOS_DIRECTORY=/path/to/videos
+TEMP_VIDEOS_DIRECTORY=/path/to/temp/videos  # Temporary storage before Cloudflare upload
 SUBTITLES_DIRECTORY=/path/to/subtitles
 YT_DLP_PATH=/usr/bin/yt-dlp
 
@@ -380,6 +387,22 @@ YT_DLP_COOKIES_BROWSER=firefox
 DISPLAY_NAME="My Video Bot"
 BIO="Sharing videos on the fediverse"
 ```
+
+### Cloudflare Stream Setup
+
+1. **Get Cloudflare Account ID**
+   - Go to https://dash.cloudflare.com/
+   - Select your account
+   - Find Account ID in the URL or Overview page
+
+2. **Create API Token**
+   - Go to https://dash.cloudflare.com/profile/api-tokens
+   - Click "Create Token"
+   - Use "Edit Cloudflare Stream" template
+   - Required permissions: Stream Write + Stream Read
+   - Copy and save the token securely
+
+See `CLOUDFLARE-STREAM-MIGRATION.md` for detailed setup instructions.
 
 ### Setup Steps
 
@@ -394,13 +417,22 @@ BIO="Sharing videos on the fediverse"
    # Edit .env.local with your configuration
    ```
 
-3. **Generate admin password**
+3. **Configure Cloudflare Stream**
+   - Add CLOUDFLARE_ACCOUNT_ID to .env.local
+   - Add CLOUDFLARE_API_TOKEN to .env.local
+
+4. **Generate admin password**
    ```bash
    pnpm generate-password
    # Copy the hash to ADMIN_PASSWORD_HASH in .env.local
    ```
 
-4. **Initialize database** (automatic on first run)
+5. **Run database migration** (if upgrading from local storage)
+   ```bash
+   node scripts/migrate-cloudflare-stream.js
+   ```
+
+6. **Initialize database** (automatic on first run)
    - Database and tables created automatically
    - User record seeded from environment variables
 

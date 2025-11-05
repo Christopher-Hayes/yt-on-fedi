@@ -106,7 +106,12 @@ export default async function VideoPage({ params }: Props) {
       {/* Video player with padding from top */}
       <div className="w-full pt-4 md:pt-[5vh]">
         <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mb-4 xl:mb-[2vh] mx-auto px-4 md:px-8">
-          <VideoPlayer videoId={videoId} />
+          <VideoPlayer
+            videoId={videoId}
+            cloudflarePlaybackHls={video.cloudflare_playback_hls}
+            cloudflarePlaybackDash={video.cloudflare_playback_dash}
+            cloudflareThumbnail={video.cloudflare_thumbnail}
+          />
         </div>
       </div>
 

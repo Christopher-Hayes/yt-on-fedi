@@ -19,15 +19,18 @@ export async function GET(
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
-    // If we have a thumbnail_url, redirect to it
-    if (video.thumbnail_url) {
+    // Prefer Cloudflare thumbnail if available
+    const thumbnailUrl = video.cloudflare_thumbnail || video.thumbnail_url;
+
+    // If we have a thumbnail URL, redirect to it
+    if (thumbnailUrl) {
       // If it's already a full URL, redirect
-      if (video.thumbnail_url.startsWith("http")) {
-        return NextResponse.redirect(video.thumbnail_url);
+      if (thumbnailUrl.startsWith("http")) {
+        return NextResponse.redirect(thumbnailUrl);
       }
 
       // Otherwise, it's a local path, redirect to it
-      return NextResponse.redirect(new URL(video.thumbnail_url, request.url));
+      return NextResponse.redirect(new URL(thumbnailUrl, request.url));
     }
 
     // If no thumbnail, return 404

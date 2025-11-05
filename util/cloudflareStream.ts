@@ -1,0 +1,327 @@
+/**
+ * Cloudflare Stream Integration
+ *
+ * This module handles video uploads and management with Cloudflare Stream.
+ * It provides functions to upload videos, check their status, and retrieve metadata.
+ */
+
+import Cloudflare from "cloudflare";
+import fs from "node:fs";
+import path from "node:path";
+
+// Initialize Cloudflare client
+function getCloudflareClient() {
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+  if (!apiToken) {
+    throw new Error("CLOUDFLARE_API_TOKEN environment variable is required");
+  }
+
+  return new Cloudflare({
+    apiToken,
+  });
+}
+
+function getAccountId() {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+
+  if (!accountId) {
+    throw new Error("CLOUDFLARE_ACCOUNT_ID environment variable is required");
+  }
+
+  // Validate that it's not a 1Password reference
+  if (accountId.startsWith("op:")) {
+    throw new Error(
+      `CLOUDFLARE_ACCOUNT_ID appears to be a 1Password reference: "${accountId}". ` +
+        "Please set the actual Cloudflare Account ID value. " +
+        "Find your Account ID at: https://dash.cloudflare.com/",
+    );
+  }
+
+  // Validate format (should be 32 hex characters)
+  if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+    console.warn(
+      `CLOUDFLARE_ACCOUNT_ID format looks unusual: "${accountId}". ` +
+        "Expected a 32-character hexadecimal string.",
+    );
+  }
+
+  return accountId;
+}
+
+export interface CloudflareUploadResult {
+  uid: string;
+  uploadURL: string;
+}
+
+export interface CloudflareVideoMetadata {
+  uid: string;
+  playbackHls: string;
+  playbackDash: string;
+  thumbnail: string;
+  duration: number;
+  status: {
+    state: "queued" | "inprogress" | "ready" | "error";
+    pctComplete?: string;
+    errorReasonCode?: string;
+    errorReasonText?: string;
+  };
+  readyToStream: boolean;
+}
+
+/**
+ * Upload a video file to Cloudflare Stream using TUS resumable upload protocol
+ *
+ * Follows Cloudflare's TUS requirements:
+ * - Minimum chunk size: 5,242,880 bytes (5 MiB)
+ * - Recommended chunk size: 52,428,800 bytes (50 MiB) for reliable connections
+ * - Maximum chunk size: 209,715,200 bytes (200 MiB)
+ * - Chunk size must be divisible by 256 KiB (262,144 bytes)
+ *
+ * @param filePath - Path to the video file
+ * @param metadata - Optional metadata to attach to the video
+ * @param onProgress - Optional callback for upload progress (0-100)
+ * @returns Video UID from Cloudflare Stream
+ */
+export async function uploadVideoViaTUS(
+  filePath: string,
+  metadata?: Record<string, unknown>,
+  onProgress?: (progress: number) => void,
+): Promise<string> {
+  const accountId = getAccountId();
+  const fileSize = fs.statSync(filePath).size;
+
+  // Cloudflare recommended chunk size: 50 MiB for reliable connections
+  // Must be divisible by 256 KiB (262,144 bytes)
+  const CHUNK_SIZE = 52_428_800; // 50 MiB = 50 * 1024 * 1024
+
+  // Encode metadata for TUS protocol (Base64 encoded key-value pairs)
+  // Supported keys: name, requiresignedurls, allowedorigins, thumbnailtimestamppct,
+  // watermark, scheduleddeletion, maxdurationseconds
+  let tusMetadata = "";
+  if (metadata) {
+    const metadataPairs = Object.entries(metadata).map(([key, value]) => {
+      const encodedValue = Buffer.from(String(value)).toString("base64");
+      return `${key} ${encodedValue}`;
+    });
+    tusMetadata = metadataPairs.join(",");
+  }
+
+  // Initiate TUS upload
+  const initResponse = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": fileSize.toString(),
+        ...(tusMetadata && { "Upload-Metadata": tusMetadata }),
+      },
+    },
+  );
+
+  if (!initResponse.ok) {
+    const errorText = await initResponse.text();
+    throw new Error(
+      `TUS initiation failed: ${initResponse.status} ${errorText}`,
+    );
+  }
+
+  // Get upload URL from Location header
+  const uploadURL = initResponse.headers.get("location");
+  if (!uploadURL) {
+    throw new Error("Failed to get upload URL from TUS initiation response");
+  }
+
+  // Get video UID from stream-media-id header (recommended by Cloudflare)
+  const uid = initResponse.headers.get("stream-media-id");
+  if (!uid) {
+    // Fallback to parsing URL if header not present
+    const uidMatch = uploadURL.match(/\/stream\/([a-f0-9]+)$/);
+    if (!uidMatch?.[1]) {
+      throw new Error("Failed to get video UID from response");
+    }
+    console.warn("stream-media-id header not found, parsed UID from URL");
+  }
+
+  console.log(`TUS upload initiated: ${uid} (${fileSize} bytes)`);
+
+  // Upload the file using TUS PATCH requests in chunks
+  const fileBuffer = fs.readFileSync(filePath);
+  let uploadedBytes = 0;
+
+  while (uploadedBytes < fileSize) {
+    const remainingBytes = fileSize - uploadedBytes;
+
+    // Determine chunk size for this iteration
+    // Last chunk can be smaller than MIN_CHUNK_SIZE
+    const currentChunkSize = Math.min(CHUNK_SIZE, remainingBytes);
+
+    const chunk = fileBuffer.subarray(
+      uploadedBytes,
+      uploadedBytes + currentChunkSize,
+    );
+
+    const patchResponse = await fetch(uploadURL, {
+      method: "PATCH",
+      headers: {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Offset": uploadedBytes.toString(),
+        "Content-Type": "application/offset+octet-stream",
+        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+      },
+      body: chunk,
+    });
+
+    if (!patchResponse.ok) {
+      const errorText = await patchResponse.text();
+      throw new Error(
+        `TUS upload failed at offset ${uploadedBytes}: ${patchResponse.status} ${errorText}`,
+      );
+    }
+
+    uploadedBytes += chunk.length;
+
+    // Report progress
+    if (onProgress) {
+      const progress = Math.floor((uploadedBytes / fileSize) * 100);
+      onProgress(progress);
+    }
+
+    const percentage = Math.floor((uploadedBytes / fileSize) * 100);
+    console.log(
+      `Upload progress: ${uploadedBytes.toLocaleString()}/${fileSize.toLocaleString()} bytes (${percentage}%)`,
+    );
+  }
+
+  console.log(`✅ TUS upload completed: ${fileSize.toLocaleString()} bytes`);
+  return uid || "";
+}
+
+/**
+ * Get video metadata from Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @returns Video metadata including playback URLs and status
+ */
+export async function getVideoMetadata(
+  uid: string,
+): Promise<CloudflareVideoMetadata> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  const video = await client.stream.get(uid, {
+    account_id: accountId,
+  });
+
+  if (!video.uid) {
+    throw new Error(`Failed to get video metadata for UID: ${uid}`);
+  }
+
+  return {
+    uid: video.uid,
+    playbackHls: video.playback?.hls || "",
+    playbackDash: video.playback?.dash || "",
+    thumbnail: video.thumbnail || "",
+    duration: video.duration || 0,
+    status: {
+      state:
+        (video.status?.state as "queued" | "inprogress" | "ready" | "error") ||
+        "queued",
+      pctComplete: video.status?.pctComplete,
+      errorReasonCode: video.status?.errorReasonCode,
+      errorReasonText: video.status?.errorReasonText,
+    },
+    readyToStream: video.readyToStream || false,
+  };
+}
+
+/**
+ * Wait for a video to finish processing on Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @param maxWaitTime - Maximum time to wait in milliseconds (default: 30 minutes)
+ * @param pollInterval - How often to check status in milliseconds (default: 10 seconds)
+ * @returns Final video metadata
+ */
+export async function waitForVideoReady(
+  uid: string,
+  maxWaitTime = 30 * 60 * 1000, // 30 minutes
+  pollInterval = 10000, // 10 seconds
+): Promise<CloudflareVideoMetadata> {
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < maxWaitTime) {
+    const metadata = await getVideoMetadata(uid);
+
+    if (metadata.readyToStream) {
+      return metadata;
+    }
+
+    if (metadata.status.state === "error") {
+      throw new Error(
+        `Video processing failed: ${metadata.status.errorReasonCode} - ${metadata.status.errorReasonText}`,
+      );
+    }
+
+    // Wait before polling again
+    await new Promise((resolve) => setTimeout(resolve, pollInterval));
+  }
+
+  throw new Error(`Video processing timed out after ${maxWaitTime}ms`);
+}
+
+/**
+ * Delete a video from Cloudflare Stream
+ *
+ * @param uid - Cloudflare Stream video UID
+ */
+export async function deleteVideo(uid: string): Promise<void> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  await client.stream.delete(uid, {
+    account_id: accountId,
+  });
+}
+
+/**
+ * Upload a video file to Cloudflare Stream (complete workflow)
+ *
+ * This combines TUS upload and waitForVideoReady into a single convenient function.
+ *
+ * @param filePath - Path to the video file
+ * @param metadata - Optional metadata to attach to the video
+ * @param onProgress - Optional callback for upload progress (0-100)
+ * @returns Video metadata with playback URLs
+ */
+export async function uploadAndProcessVideo(
+  filePath: string,
+  metadata?: Record<string, unknown>,
+  onProgress?: (progress: number, stage: "uploading" | "processing") => void,
+): Promise<CloudflareVideoMetadata> {
+  // Step 1: Upload via TUS protocol
+  if (onProgress) {
+    onProgress(0, "uploading");
+  }
+
+  const uid = await uploadVideoViaTUS(filePath, metadata, (uploadProgress) => {
+    if (onProgress) {
+      onProgress(uploadProgress * 0.5, "uploading"); // Upload is 50% of total progress
+    }
+  });
+
+  if (onProgress) {
+    onProgress(50, "processing");
+  }
+
+  // Step 2: Wait for video to be processed
+  const videoMetadata = await waitForVideoReady(uid);
+
+  if (onProgress) {
+    onProgress(100, "processing");
+  }
+
+  return videoMetadata;
+}

@@ -187,13 +187,32 @@ export async function deleteVideo(videoId: number) {
     throw new Error("Video not found");
   }
 
-  // Delete the video file if it exists
+  // Delete from Cloudflare Stream if it exists
+  if (video.cloudflare_uid) {
+    try {
+      const { deleteVideo: deleteCloudflareVideo } = await import(
+        "./cloudflareStream"
+      );
+      await deleteCloudflareVideo(video.cloudflare_uid);
+      console.log(
+        `Deleted video from Cloudflare Stream: ${video.cloudflare_uid}`,
+      );
+    } catch (error) {
+      console.error(
+        `Error deleting video from Cloudflare Stream: ${video.cloudflare_uid}`,
+        error,
+      );
+      // Continue with database deletion even if Cloudflare deletion fails
+    }
+  }
+
+  // Delete the local video file if it exists (legacy videos only)
   if (video.file_path) {
     const videoPath = path.join(process.cwd(), video.file_path);
     try {
       if (fs.existsSync(videoPath)) {
         fs.unlinkSync(videoPath);
-        console.log(`Deleted video file: ${videoPath}`);
+        console.log(`Deleted local video file: ${videoPath}`);
       }
     } catch (error) {
       console.error(`Error deleting video file: ${videoPath}`, error);

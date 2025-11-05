@@ -240,8 +240,24 @@ export default function AdminDashboard() {
                               <p className="text-sm text-muted-foreground truncate">{video.youtube_url}</p>
                               {video.status === "downloading" && video.download_progress != null && (
                                 <p className="text-xs text-primary font-medium mt-1">
-                                  Downloading: {video.download_progress}%
+                                  Downloading from YouTube: {video.download_progress}%
                                 </p>
+                              )}
+                              {video.status === "processing" && video.download_progress != null && (
+                                <div className="text-xs font-medium mt-1 space-y-0.5">
+                                  {video.download_progress <= 50 ? (
+                                    <p className="text-primary">
+                                      Downloading from YouTube: {Math.min(video.download_progress * 2, 100)}%
+                                    </p>
+                                  ) : (
+                                    <>
+                                      <p className="text-green-600">✓ Download complete</p>
+                                      <p className="text-primary">
+                                        Uploading to Cloudflare Stream: {Math.min((video.download_progress - 50) * 2, 100)}%
+                                      </p>
+                                    </>
+                                  )}
+                                </div>
                               )}
                             </div>
                             <Badge variant={getStatusVariant(video.status)}>

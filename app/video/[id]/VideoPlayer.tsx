@@ -22,6 +22,9 @@ import { useEffect, useState } from "react";
 
 interface VideoPlayerProps {
   videoId: number;
+  cloudflarePlaybackHls?: string | null;
+  cloudflarePlaybackDash?: string | null;
+  cloudflareThumbnail?: string | null;
 }
 
 interface SubtitleTrack {
@@ -37,7 +40,12 @@ interface Chapter {
   endTime: number;
 }
 
-export default function VideoPlayer({ videoId }: VideoPlayerProps) {
+export default function VideoPlayer({
+  videoId,
+  cloudflarePlaybackHls,
+  cloudflarePlaybackDash,
+  cloudflareThumbnail,
+}: VideoPlayerProps) {
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
 
@@ -55,12 +63,24 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
       .catch((err) => console.error("Error loading chapters:", err));
   }, [videoId]);
 
+  // Determine the best video source - prefer HLS for better compatibility
+  const videoSource = cloudflarePlaybackHls || cloudflarePlaybackDash;
+  const videoType = cloudflarePlaybackHls ? "application/x-mpegurl" : "application/dash+xml";
+
+  if (!videoSource) {
+    return (
+      <div className="w-full max-h-[70vh] rounded-2xl overflow-hidden bg-black flex items-center justify-center">
+        <p className="text-white">Video not available</p>
+      </div>
+    );
+  }
+
   return (
     <div className="relative w-full max-h-[70vh]">
       <MediaPlayer
         src={{
-          src: `/api/video/${videoId}`,
-          type: "video/mp4",
+          src: videoSource,
+          type: videoType,
         }}
         playsInline
         aspectRatio="16/9"
@@ -69,7 +89,7 @@ export default function VideoPlayer({ videoId }: VideoPlayerProps) {
         <MediaProvider>
           <Poster
             className="absolute inset-0 block h-full w-full object-cover opacity-0 transition-opacity data-[visible]:opacity-100"
-            src={`/api/video/${videoId}/thumbnail`}
+            src={cloudflareThumbnail || `/api/video/${videoId}/thumbnail`}
             alt="Video thumbnail"
           />
           {subtitles.map((subtitle) => (
