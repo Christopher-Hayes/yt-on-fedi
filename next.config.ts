@@ -33,6 +33,19 @@ const nextConfig: NextConfig = {
       use: ["@svgr/webpack"],
     });
 
+    // Fix Vidstack bundling issues
+    if (config.optimization?.splitChunks) {
+      config.optimization.splitChunks.cacheGroups = {
+        ...config.optimization.splitChunks.cacheGroups,
+        vidstack: {
+          test: /[\\/]node_modules[\\/](@vidstack)[\\/]/,
+          name: "vidstack",
+          chunks: "all",
+          priority: 30,
+        },
+      };
+    }
+
     return config;
   },
 };

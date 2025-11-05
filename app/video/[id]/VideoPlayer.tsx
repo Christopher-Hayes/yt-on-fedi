@@ -17,6 +17,20 @@ import {
   Track,
   useMediaState,
 } from "@vidstack/react";
+import {
+  SeekBackward10Icon,
+  SeekForward10Icon,
+  PlayIcon,
+  PauseIcon,
+  MuteIcon,
+  VolumeLowIcon,
+  VolumeHighIcon,
+  FullscreenIcon,
+  FullscreenExitIcon,
+  ClosedCaptionsIcon,
+  ClosedCaptionsOnIcon,
+  SeekForward30Icon,
+} from "@vidstack/react/icons";
 import "@vidstack/react/player/styles/base.css";
 import { useEffect, useState, useRef } from "react";
 
@@ -51,6 +65,7 @@ export default function VideoPlayer({
   const [hasInteracted, setHasInteracted] = useState(false);
   const [isVideoVisible, setIsVideoVisible] = useState(false);
   const [isOverlayClicked, setIsOverlayClicked] = useState(false);
+  const [showTimeRemaining, setShowTimeRemaining] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -195,7 +210,7 @@ export default function VideoPlayer({
             )}
           </MediaProvider>
 
-          <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-32 aria-hidden:hidden" />
+          <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-36 aria-hidden:hidden" />
 
           <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
             <Gesture
@@ -226,39 +241,78 @@ export default function VideoPlayer({
                     <TimeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-red-500" />
                   </TimeSlider.Track>
                 )}
-                <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
-                  <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white">
+                <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
+                  <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white translate-y-2">
                     {chapters.length > 0 && <TimeSlider.ChapterTitle className="mb-1" />}
-                    <TimeSlider.Value className="text-white/70 font-mono" />
+                    <TimeSlider.Value className="text-white font-mono" />
                   </div>
                 </TimeSlider.Preview>
                 <TimeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
               </TimeSlider.Root>
             </Controls.Group>
-            <Controls.Group className="flex w-full items-center px-4 pb-4">
+            <Controls.Group className="w-full flex items-center gap-1 px-4 pb-4">
+              <button
+                onClick={() => {
+                  const video = playerRef.current?.querySelector("video");
+                  if (video) {
+                    video.currentTime = Math.max(0, video.currentTime - 10);
+                  }
+                }}
+                className="ml-2 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10"
+                aria-label="Skip backward 10 seconds"
+              >
+                <SeekBackward10Icon />
+              </button>
               <PlayButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
                 <PlayButtonIcon />
               </PlayButton>
-              <MuteButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                <VolumeIcon />
+              <button
+                onClick={() => {
+                  const video = playerRef.current?.querySelector("video");
+                  if (video) {
+                    video.currentTime = Math.min(video.duration, video.currentTime + 30);
+                  }
+                }}
+                className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10"
+                aria-label="Skip forward 30 seconds"
+              >
+                <SeekForward30Icon />
+              </button>
+              <MuteButton className="ml-4 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <VolumeButtonIcon className="h-8 w-8" />
               </MuteButton>
               <VolumeSlider.Root className="group relative mx-2 inline-flex h-10 w-24 cursor-pointer touch-none select-none items-center outline-none">
                 <VolumeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
                   <VolumeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-white" />
                 </VolumeSlider.Track>
-                <VolumeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-2 ring-white/50 transition-opacity group-hover:opacity-100" />
+                <VolumeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
               </VolumeSlider.Root>
-              <Time className="text-sm text-white" type="current" />
-              <span className="px-1 text-sm text-white/70">/</span>
-              <Time className="text-sm text-white" type="duration" />
+              <button
+                onClick={() => setShowTimeRemaining(!showTimeRemaining)}
+                className="ml-4 flex items-center gap-1 text-sm text-white hover:bg-white/10 px-2 py-1 rounded-md transition-colors"
+                aria-label={showTimeRemaining ? "Show elapsed time" : "Show remaining time"}
+              >
+                {showTimeRemaining ? (
+                  <>
+                    <TimeRemaining />
+                    <span className="text-white/70 ml-1">left</span>
+                  </>
+                ) : (
+                  <>
+                    <Time type="current" />
+                    <span className="px-1 text-white/70">/</span>
+                    <Time type="duration" />
+                  </>
+                )}
+              </button>
               <div className="flex-1" />
               {subtitles.length > 0 && (
                 <CaptionButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                  <CaptionsIcon />
+                  <CaptionButtonIcon className="h-8 w-8" />
                 </CaptionButton>
               )}
-              <FullscreenButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                <FullscreenIcon />
+              <FullscreenButton className="mr-2 ml-1 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <FullscreenButtonIcon />
               </FullscreenButton>
             </Controls.Group>
           </Controls.Root>
@@ -270,125 +324,49 @@ export default function VideoPlayer({
 
 function PlayButtonIcon() {
   const isPaused = useMediaState("paused");
-  return isPaused ? (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M8 5v14l11-7z" />
-    </svg>
-  ) : (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-    </svg>
-  );
+  return isPaused ? <PlayIcon /> : <PauseIcon />;
 }
 
-function VolumeIcon() {
-  const isMuted = useMediaState("muted");
+function VolumeButtonIcon({
+  className,
+}: {
+  className?: string;
+}) {
   const volume = useMediaState("volume");
+  const isMuted = useMediaState("muted");
 
   if (isMuted || volume === 0) {
-    // Muted icon
-    return (
-      <svg
-        className="h-6 w-6"
-        fill="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
-      </svg>
-    );
+    return <MuteIcon className={className} />;
   }
-
-  if (volume < 0.33) {
-    // Low volume icon
-    return (
-      <svg
-        className="h-6 w-6"
-        fill="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path d="M7 9v6h4l5 5V4l-5 5H7z" />
-      </svg>
-    );
+  if (volume < 0.5) {
+    return <VolumeLowIcon className={className} />;
   }
-
-  if (volume < 0.66) {
-    // Medium volume icon
-    return (
-      <svg
-        className="h-6 w-6"
-        fill="currentColor"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
-      </svg>
-    );
-  }
-
-  // High volume icon
-  return (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
-    </svg>
-  );
+  return <VolumeHighIcon className={className} />;
 }
 
-function FullscreenIcon() {
+function FullscreenButtonIcon() {
   const isFullscreen = useMediaState("fullscreen");
-  return isFullscreen ? (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
-    </svg>
-  ) : (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
-    </svg>
-  );
+  return isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />;
 }
 
-function CaptionsIcon() {
-  const textTrack = useMediaState("textTrack");
-  const isOn = textTrack && (textTrack.kind === "subtitles" || textTrack.kind === "captions") && textTrack.mode === "showing";
+function CaptionButtonIcon(props: { className?: string }) {
+  const track = useMediaState("textTrack");
+  const isOn = track && track.mode === "showing";
+  return isOn ? <ClosedCaptionsOnIcon className={`${props.className} mb-1`} /> : <ClosedCaptionsIcon className={props.className} />;
+}
 
-  return (
-    <svg
-      className="h-6 w-6"
-      fill="currentColor"
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {isOn ? (
-        <path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
-      ) : (
-        <path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" opacity="0.5" />
-      )}
-    </svg>
-  );
+function TimeRemaining() {
+  const currentTime = useMediaState("currentTime");
+  const duration = useMediaState("duration");
+  const remaining = duration - currentTime;
+
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = Math.floor(remaining % 60);
+
+  const formatted = hours > 0
+    ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+    : `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+  return <>{formatted}</>;
 }
