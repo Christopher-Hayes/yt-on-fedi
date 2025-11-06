@@ -13,6 +13,7 @@ import {
   generateCryptoKeyPair,
   importJwk,
   MemoryKvStore,
+  Collection,
 } from "@fedify/fedify";
 import type { Context } from "@fedify/fedify";
 import { Temporal } from "@js-temporal/polyfill";
@@ -20,6 +21,7 @@ import {
   userQueries,
   postQueries,
   followerQueries,
+  replyQueries,
   type User,
   type Post,
   type Video as DbVideo,
@@ -66,7 +68,7 @@ federation
     }
 
     // Handle the actual user actor
-    const user = await userQueries.get.get() as User | undefined;
+    const user = (await userQueries.get.get()) as User | undefined;
     if (!user || user.username !== identifier) {
       return null;
     }
@@ -120,13 +122,13 @@ federation
 federation.setOutboxDispatcher(
   "/users/{identifier}/outbox",
   async (ctx, identifier) => {
-    const user = await userQueries.get.get() as User | undefined;
+    const user = (await userQueries.get.get()) as User | undefined;
     if (!user || user.username !== identifier) {
       return null;
     }
 
     // Get all published posts
-    const publishedPosts = await postQueries.getPublished.all() as Array<
+    const publishedPosts = (await postQueries.getPublished.all()) as Array<
       Post & DbVideo
     >;
 
@@ -171,6 +173,11 @@ federation.setOutboxDispatcher(
         attachments: attachments.length > 0 ? attachments : undefined,
         to: new URL("https://www.w3.org/ns/activitystreams#Public"),
         cc: ctx.getFollowersUri(identifier),
+        // Add replies collection so other servers know where to send replies
+        replies: new Collection({
+          id: new URL(`${post.ap_id}/replies`),
+          totalItems: 0, // We'll update this when we have actual replies
+        }),
       });
 
       // Wrap in Create activity
@@ -194,7 +201,7 @@ federation
   .setInboxListeners("/users/{identifier}/inbox", "/inbox")
   .on(Follow, async (ctx, follow) => {
     // Only handle follows for our actual user, not the instance actor
-    const user = await userQueries.get.get() as User | undefined;
+    const user = (await userQueries.get.get()) as User | undefined;
     if (!user) {
       console.error("No user found in database");
       return;
@@ -247,9 +254,115 @@ federation
       console.error("Error handling Follow activity:", error);
     }
   })
+  .on(Create, async (ctx, create) => {
+    // Handle Create activities (replies/comments)
+    try {
+      const object = await create.getObject();
+
+      // Check if it's a Note (typical for replies)
+      if (!(object instanceof Note)) {
+        console.log("Create activity object is not a Note, skipping");
+        return;
+      }
+
+      const note = object;
+
+      // Access the inReplyTo property using the raw object
+      // biome-ignore lint/suspicious/noExplicitAny: Fedify doesn't expose inReplyTo in TypeScript types
+      const noteObj = note as any;
+      const inReplyToValue = noteObj.inReplyTo;
+
+      if (!inReplyToValue) {
+        console.log("Note is not a reply, skipping");
+        return;
+      }
+
+      // Extract inReplyTo URL - it can be a URL directly or wrapped in an object
+      let inReplyToUrl: string | undefined;
+      if (typeof inReplyToValue === "string") {
+        inReplyToUrl = inReplyToValue;
+      } else if (inReplyToValue instanceof URL) {
+        inReplyToUrl = inReplyToValue.href;
+      } else if (
+        inReplyToValue &&
+        typeof inReplyToValue === "object" &&
+        "id" in inReplyToValue
+      ) {
+        inReplyToUrl = inReplyToValue.id?.href;
+      }
+
+      if (!inReplyToUrl) {
+        console.log("Could not extract inReplyTo URL");
+        return;
+      }
+
+      // Check if this is a reply to one of our posts
+      const post = (await postQueries.getByApId.get(inReplyToUrl)) as
+        | Post
+        | undefined;
+      if (!post) {
+        console.log(`Reply not for our post: ${inReplyToUrl}`);
+        return;
+      }
+
+      // Get actor information
+      const actor = await note.getAttribution();
+      if (!actor || !(actor instanceof Person)) {
+        console.error("Could not retrieve actor for reply");
+        return;
+      }
+
+      const actorId = actor.id?.href;
+      const actorUrlObj = actor.url;
+      const actorUrl =
+        actorUrlObj instanceof URL
+          ? actorUrlObj.href
+          : actorUrlObj?.toString() || actorId;
+      const actorUsername = (actor.preferredUsername || "unknown").toString();
+      const actorDisplayName = actor.name?.toString() || actorUsername;
+
+      // Get avatar from icon property
+      const iconObj = await actor.getIcon();
+      let actorAvatarUrl: string | null = null;
+      if (iconObj) {
+        const iconUrl = iconObj.url;
+        if (iconUrl instanceof URL) {
+          actorAvatarUrl = iconUrl.href;
+        } else if (typeof iconUrl === "string") {
+          actorAvatarUrl = iconUrl;
+        }
+      }
+
+      const noteId = note.id?.href;
+      const content = note.content?.toString() || "";
+      const published = note.published?.toString() || new Date().toISOString();
+
+      if (!actorId || !noteId || !actorUrl) {
+        console.error("Reply missing required fields");
+        return;
+      }
+
+      // Store the reply
+      await replyQueries.create.run(
+        post.id,
+        noteId,
+        actorId,
+        actorUsername,
+        actorDisplayName,
+        actorAvatarUrl,
+        actorUrl,
+        content,
+        published,
+      );
+
+      console.log(`Stored reply from ${actorUsername} to post ${post.id}`);
+    } catch (error) {
+      console.error("Error handling Create activity:", error);
+    }
+  })
   .on(Undo, async (ctx, undo) => {
     // Handle Undo Follow (unfollow)
-    const user = await userQueries.get.get() as User | undefined;
+    const user = (await userQueries.get.get()) as User | undefined;
     if (!user) {
       console.error("No user found in database");
       return;

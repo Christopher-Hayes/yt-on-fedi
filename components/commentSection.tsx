@@ -1,0 +1,326 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loader2, MessageSquare } from "lucide-react";
+
+interface Reply {
+  id: number;
+  ap_id: string;
+  actor_username: string;
+  actor_display_name: string;
+  actor_avatar_url: string | null;
+  actor_url: string;
+  content: string;
+  published_at: string;
+}
+
+interface CommentSectionProps {
+  videoId: number;
+}
+
+export default function CommentSection({ videoId }: CommentSectionProps) {
+  const [replies, setReplies] = useState<Reply[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [posting, setPosting] = useState(false);
+  const [showLoginForm, setShowLoginForm] = useState(false);
+  const [instanceUrl, setInstanceUrl] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Load comments
+  useEffect(() => {
+    const loadInitialComments = async () => {
+      await loadComments();
+    };
+    loadInitialComments();
+    checkAuthentication();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoId]);
+
+  const loadComments = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/comments/${videoId}`);
+      if (response.ok) {
+        const data = await response.json();
+        setReplies(data.replies || []);
+      }
+    } catch (error) {
+      console.error("Failed to load comments:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkAuthentication = async () => {
+    console.log("[CommentSection] Checking authentication...");
+
+    // Check if user just completed OAuth
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("oauth_success")) {
+      console.log("[CommentSection] Found oauth_success in URL, setting authenticated=true");
+      setIsAuthenticated(true);
+      // Clean up URL
+      window.history.replaceState({}, "", window.location.pathname);
+      return;
+    }
+
+    // Check if user has existing authentication cookies
+    try {
+      console.log("[CommentSection] Checking /api/oauth/status...");
+      const response = await fetch("/api/oauth/status");
+      console.log("[CommentSection] Status response:", response.status, response.statusText);
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[CommentSection] Auth status data:", data);
+        setIsAuthenticated(data.authenticated);
+        console.log("[CommentSection] Set isAuthenticated to:", data.authenticated);
+      } else {
+        console.log("[CommentSection] Status check failed with status:", response.status);
+      }
+    } catch (error) {
+      console.error("[CommentSection] Failed to check auth status:", error);
+    }
+  };
+
+  const handleMastodonLogin = async () => {
+    if (!instanceUrl.trim()) {
+      setError("Please enter your Mastodon instance URL");
+      return;
+    }
+
+    try {
+      setError(null);
+      setPosting(true);
+
+      // Register OAuth app with the instance
+      const response = await fetch("/api/oauth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instanceUrl: instanceUrl.trim() }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to register with Mastodon instance");
+      }
+
+      const data = await response.json();
+      console.log("[CommentSection] OAuth register response:", data);
+
+      // Redirect to Mastodon for authorization
+      // The authUrl already has the state parameter set to the normalized instance URL
+      console.log("[CommentSection] Redirecting to:", data.authUrl);
+      window.location.href = data.authUrl;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Failed to connect to Mastodon");
+      setPosting(false);
+    }
+  };
+
+  const handlePostComment = async () => {
+    if (!commentText.trim()) {
+      setError("Please enter a comment");
+      return;
+    }
+
+    try {
+      setError(null);
+      setPosting(true);
+
+      const response = await fetch(`/api/comments/${videoId}/post`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: commentText }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to post comment");
+      }
+
+      // Clear the comment box and reload comments
+      setCommentText("");
+      setTimeout(() => loadComments(), 2000); // Reload after 2 seconds to allow federation
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Failed to post comment");
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
+  };
+
+  return (
+    <div className="mt-8">
+      <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+        <MessageSquare className="w-6 h-6" />
+        Comments from the Fediverse
+      </h2>
+
+      {/* Comment form */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Join the conversation</CardTitle>
+          <CardDescription>
+            {isAuthenticated
+              ? "Post a comment using your Mastodon account"
+              : "Log in with your Mastodon account to comment"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!isAuthenticated && !showLoginForm && (
+            <Button onClick={() => setShowLoginForm(true)} className="w-full">
+              Login with Mastodon
+            </Button>
+          )}
+
+          {!isAuthenticated && showLoginForm && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="instance" className="block text-sm font-medium mb-2">
+                  Your Mastodon instance
+                </label>
+                <Input
+                  id="instance"
+                  type="text"
+                  placeholder="mastodon.social"
+                  value={instanceUrl}
+                  onChange={(e) => setInstanceUrl(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleMastodonLogin()}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Enter the domain of your Mastodon instance (e.g., mastodon.social, fosstodon.org)
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button onClick={handleMastodonLogin} disabled={posting} className="flex-1">
+                  {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Continue
+                </Button>
+                <Button variant="outline" onClick={() => setShowLoginForm(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {isAuthenticated && (
+            <div className="space-y-4">
+              <Textarea
+                placeholder="Write your comment..."
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                rows={4}
+              />
+              <div className="flex gap-2">
+                <Button onClick={handlePostComment} disabled={posting} className="flex-1">
+                  {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Post Comment
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    await fetch("/api/oauth/logout", { method: "POST" });
+                    setIsAuthenticated(false);
+                    setCommentText("");
+                  }}
+                >
+                  Logout
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-md text-sm">
+              {error}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Comments list */}
+      {loading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      ) : replies.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground border border-secondary/50 rounded-xl">
+          <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-50" />
+          <p>No comments yet. Be the first to comment!</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {replies.map((reply) => (
+            <Card key={reply.id}>
+              <CardHeader>
+                <div className="flex items-start gap-3">
+                  <Avatar>
+                    <AvatarImage src={reply.actor_avatar_url || undefined} />
+                    <AvatarFallback>
+                      {reply.actor_display_name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={reply.actor_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold hover:underline"
+                      >
+                        {reply.actor_display_name}
+                      </a>
+                      <span className="text-sm text-muted-foreground">
+                        @{reply.actor_username}
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatDate(reply.published_at)}
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div
+                  className="prose prose-sm dark:prose-invert max-w-none"
+                  dangerouslySetInnerHTML={{ __html: reply.content }}
+                />
+              </CardContent>
+              <CardFooter>
+                <a
+                  href={reply.ap_id}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-muted-foreground hover:underline"
+                >
+                  View on Fediverse →
+                </a>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -10,7 +10,8 @@
     "lint": "next lint",
     "generate-password": "node scripts/generate-password.js",
     "migrate-avatars-to-r2": "node scripts/migrate-avatars-to-r2.js",
-    "migrate-captions-to-stream": "node scripts/migrate-captions-to-stream.js"
+    "migrate-captions-to-stream": "node scripts/migrate-captions-to-stream.js",
+    "migrate-comments-schema": "node scripts/migrate-comments-schema.js"
   },
   "dependencies": {
     "@fedify/fedify": "^1.3.0",

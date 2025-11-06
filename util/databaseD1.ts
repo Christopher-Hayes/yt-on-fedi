@@ -24,6 +24,9 @@ export type {
   Follower,
   Chapter,
   Subtitle,
+  Reply,
+  OAuthApp,
+  OAuthToken,
 } from "./database";
 
 /**
@@ -168,6 +171,49 @@ export async function initDatabase(): Promise<void> {
     )
   `);
 
+  // Replies table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS replies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL,
+      ap_id TEXT NOT NULL UNIQUE,
+      actor_id TEXT NOT NULL,
+      actor_username TEXT NOT NULL,
+      actor_display_name TEXT NOT NULL,
+      actor_avatar_url TEXT,
+      actor_url TEXT NOT NULL,
+      content TEXT NOT NULL,
+      published_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+    )
+  `);
+
+  // OAuth apps table (for Mastodon OAuth)
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_apps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instance_url TEXT NOT NULL UNIQUE,
+      client_id TEXT NOT NULL,
+      client_secret TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // OAuth tokens table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      oauth_app_id INTEGER NOT NULL,
+      access_token TEXT NOT NULL,
+      username TEXT NOT NULL,
+      instance_url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT,
+      FOREIGN KEY (oauth_app_id) REFERENCES oauth_apps(id) ON DELETE CASCADE
+    )
+  `);
+
   // Create indexes
   await d1.exec(
     "CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status)",
@@ -189,6 +235,15 @@ export async function initDatabase(): Promise<void> {
   );
   await d1.exec(
     "CREATE INDEX IF NOT EXISTS idx_subtitles_video_id ON subtitles(video_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_replies_post_id ON replies(post_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_replies_ap_id ON replies(ap_id)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_oauth_tokens_instance ON oauth_tokens(instance_url, username)",
   );
 
   // Create default user if not exists
@@ -385,6 +440,57 @@ export const subtitleQueries = {
   deleteByVideoId: createQueryExecutor(
     "DELETE FROM subtitles WHERE video_id = ?",
   ),
+};
+
+// Reply operations
+export const replyQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO replies (post_id, ap_id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_url, content, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(ap_id) DO NOTHING
+  `),
+
+  getByPostId: createQueryExecutor(`
+    SELECT * FROM replies
+    WHERE post_id = ?
+    ORDER BY published_at ASC
+  `),
+
+  getByApId: createQueryExecutor("SELECT * FROM replies WHERE ap_id = ?"),
+
+  deleteByPostId: createQueryExecutor("DELETE FROM replies WHERE post_id = ?"),
+};
+
+// OAuth app operations
+export const oauthAppQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO oauth_apps (instance_url, client_id, client_secret)
+    VALUES (?, ?, ?)
+    ON CONFLICT(instance_url) DO UPDATE SET
+      client_id = excluded.client_id,
+      client_secret = excluded.client_secret
+  `),
+
+  getByInstance: createQueryExecutor(
+    "SELECT * FROM oauth_apps WHERE instance_url = ?",
+  ),
+};
+
+// OAuth token operations
+export const oauthTokenQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO oauth_tokens (oauth_app_id, access_token, username, instance_url, expires_at)
+    VALUES (?, ?, ?, ?, ?)
+  `),
+
+  getByInstanceAndUsername: createQueryExecutor(`
+    SELECT * FROM oauth_tokens
+    WHERE instance_url = ? AND username = ?
+    ORDER BY created_at DESC
+    LIMIT 1
+  `),
+
+  delete: createQueryExecutor("DELETE FROM oauth_tokens WHERE id = ?"),
 };
 
 /**

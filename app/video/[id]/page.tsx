@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import VideoPlayer from "./VideoPlayer";
 import CollapsibleDescription from "@/components/collapsibleDescription";
 import ChannelAvatar from "@/components/channelAvatar";
+import CommentSection from "@/components/commentSection";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -101,7 +102,7 @@ export default async function VideoPage({ params }: Props) {
           hsl(0deg 100% 3%) 99%,
           hsl(0deg 100% 3%) 100%,
           hsl(0deg 100% 4%) 100%
-      );`}}
+      )`}}
     >
       {/* Video player with padding from top */}
       <div className="w-full pt-4 md:pt-[5vh]">
@@ -147,10 +148,8 @@ export default async function VideoPage({ params }: Props) {
           </div>
         )}
 
-        {/* Comments placeholder */}
-        <div className="border border-secondary/50 rounded-xl p-6 text-sm text-center text-muted-foreground">
-          <p>Comments from the fediverse will appear here (coming soon)</p>
-        </div>
+        {/* Comments section */}
+        <CommentSection videoId={videoId} />
       </div>
     </div>
   );

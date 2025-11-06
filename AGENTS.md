@@ -4,7 +4,7 @@
 
 **YouTube on Fediverse** is a federated video sharing platform that allows you to post YouTube videos from a single-user ActivityPub server. Videos are downloaded using yt-dlp, uploaded to **Cloudflare Stream** for hosting, and streamed to fediverse users via Cloudflare's global CDN. Built with Next.js, React, TypeScript, and Tailwind CSS, it uses Fedify for ActivityPub protocol integration and Cloudflare Stream for video delivery.
 
-**Current Status**: This is a functional single-user video federation server with admin dashboard, video processing pipeline, Cloudflare Stream integration, and ActivityPub integration.
+**Current Status**: This is a functional single-user video federation server with admin dashboard, video processing pipeline, Cloudflare Stream integration, ActivityPub integration, and federated comments with Mastodon OAuth.
 
 ## Technology Stack
 
@@ -124,6 +124,9 @@ The SQLite database (`data/app.db`) contains:
 - **followers** - Follower relationships (follower_uri, followed_at)
 - **chapters** - Video chapters (video_id, title, start_time, end_time)
 - **subtitles** - Video subtitles (video_id, language, language_name, file_path, is_auto_generated)
+- **replies** - Fediverse comments/replies (post_id, ap_id, actor details, content, published_at)
+- **oauth_apps** - Mastodon OAuth client credentials (instance_url, client_id, client_secret)
+- **oauth_tokens** - User OAuth access tokens (oauth_app_id, access_token, username, instance_url)
 
 ### Video Processing Pipeline
 
@@ -168,6 +171,13 @@ federation.setInboxListeners("/users/{identifier}/inbox", "/inbox")
     // Auto-accept all follow requests
     const accept = new Accept({ actor: followed, object: follow });
     await context.sendActivity({ /* send to follower */ });
+  })
+  .on(Create, async (context, create) => {
+    // Handle incoming replies/comments
+    const note = await create.getObject();
+    if (note instanceof Note && note.inReplyTo) {
+      // Store reply in database for display
+    }
   })
   .on(Undo, async (context, undo) => {
     // Handle unfollows
@@ -214,6 +224,48 @@ async function publishPost(postId: number) {
 - **Responsive Design** - Mobile and desktop optimized
 - **Controls** - Play, mute, captions, fullscreen, time slider, volume
 
+### Fediverse Comments System
+
+The app supports federated comments that work seamlessly across the fediverse:
+
+#### Comment Features
+- **View Comments** - Display all replies from the fediverse on video pages
+- **Mastodon OAuth** - Users can authenticate with their Mastodon account
+- **Post Comments** - Authenticated users can comment directly on the video page
+- **Federation** - Comments posted via the UI are federated across the network
+- **Real-time Updates** - Comments appear in real-time as they're received
+
+#### How It Works
+
+1. **Receiving Comments**
+   - Inbox handler listens for Create activities with `inReplyTo` pointing to our posts
+   - Reply metadata (actor, content, timestamp) is stored in the `replies` table
+   - Comments are displayed on video pages in chronological order
+
+2. **Posting Comments**
+   - Users click "Login with Mastodon" and enter their instance URL
+   - OAuth app is registered dynamically with their instance
+   - User authorizes the app and is redirected back with an access token
+   - Token is stored securely and used to post comments via Mastodon API
+   - Comments are posted as replies to the video's ActivityPub post
+
+3. **OAuth Flow**
+   - `POST /api/oauth/register` - Register app with Mastodon instance
+   - User redirects to Mastodon for authorization
+   - `GET /api/oauth/callback` - Exchange code for access token
+   - Token stored in database and cookie set for session management
+
+#### API Endpoints
+- `GET /api/comments/[videoId]` - Fetch all comments for a video
+- `POST /api/comments/[videoId]/post` - Post a new comment (requires auth)
+- `POST /api/oauth/register` - Register OAuth app with Mastodon instance
+- `GET /api/oauth/callback` - OAuth callback handler
+
+#### Database Tables
+- **replies** - Stores comment metadata from ActivityPub
+- **oauth_apps** - Registered OAuth apps per Mastodon instance
+- **oauth_tokens** - User access tokens for posting comments
+
 ### Authentication System
 
 - **NextAuth v5 (beta)** - Session-based authentication
@@ -221,6 +273,7 @@ async function publishPost(postId: number) {
 - **bcrypt Hashing** - Secure password storage
 - **Protected Routes** - Middleware guards admin routes
 - **Session Management** - Automatic session refresh
+- **Mastodon OAuth** - User authentication for commenting
 
 ## Development Guidelines
 

@@ -97,6 +97,38 @@ export interface Subtitle {
   created_at: string;
 }
 
+export interface Reply {
+  id: number;
+  post_id: number;
+  ap_id: string;
+  actor_id: string;
+  actor_username: string;
+  actor_display_name: string;
+  actor_avatar_url: string | null;
+  actor_url: string;
+  content: string;
+  published_at: string;
+  created_at: string;
+}
+
+export interface OAuthApp {
+  id: number;
+  instance_url: string;
+  client_id: string;
+  client_secret: string;
+  created_at: string;
+}
+
+export interface OAuthToken {
+  id: number;
+  oauth_app_id: number;
+  access_token: string;
+  username: string;
+  instance_url: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
 // Initialize database schema
 export function initDatabase() {
   // Users table (single user system)
@@ -226,6 +258,49 @@ export function initDatabase() {
     )
   `);
 
+  // Replies table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS replies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL,
+      ap_id TEXT NOT NULL UNIQUE,
+      actor_id TEXT NOT NULL,
+      actor_username TEXT NOT NULL,
+      actor_display_name TEXT NOT NULL,
+      actor_avatar_url TEXT,
+      actor_url TEXT NOT NULL,
+      content TEXT NOT NULL,
+      published_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+    )
+  `);
+
+  // OAuth apps table (for Mastodon OAuth)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_apps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instance_url TEXT NOT NULL UNIQUE,
+      client_id TEXT NOT NULL,
+      client_secret TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // OAuth tokens table
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      oauth_app_id INTEGER NOT NULL,
+      access_token TEXT NOT NULL,
+      username TEXT NOT NULL,
+      instance_url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT,
+      FOREIGN KEY (oauth_app_id) REFERENCES oauth_apps(id) ON DELETE CASCADE
+    )
+  `);
+
   // Create indexes
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
@@ -235,6 +310,9 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_followers_actor_id ON followers(actor_id);
     CREATE INDEX IF NOT EXISTS idx_chapters_video_id ON chapters(video_id);
     CREATE INDEX IF NOT EXISTS idx_subtitles_video_id ON subtitles(video_id);
+    CREATE INDEX IF NOT EXISTS idx_replies_post_id ON replies(post_id);
+    CREATE INDEX IF NOT EXISTS idx_replies_ap_id ON replies(ap_id);
+    CREATE INDEX IF NOT EXISTS idx_oauth_tokens_instance ON oauth_tokens(instance_url, username);
   `);
 
   // Create default user if not exists
@@ -418,6 +496,55 @@ export const subtitleQueries = {
   `),
 
   deleteByVideoId: db.prepare("DELETE FROM subtitles WHERE video_id = ?"),
+};
+
+// Reply operations
+export const replyQueries = {
+  create: db.prepare(`
+    INSERT INTO replies (post_id, ap_id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_url, content, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(ap_id) DO NOTHING
+  `),
+
+  getByPostId: db.prepare(`
+    SELECT * FROM replies
+    WHERE post_id = ?
+    ORDER BY published_at ASC
+  `),
+
+  getByApId: db.prepare("SELECT * FROM replies WHERE ap_id = ?"),
+
+  deleteByPostId: db.prepare("DELETE FROM replies WHERE post_id = ?"),
+};
+
+// OAuth app operations
+export const oauthAppQueries = {
+  create: db.prepare(`
+    INSERT INTO oauth_apps (instance_url, client_id, client_secret)
+    VALUES (?, ?, ?)
+    ON CONFLICT(instance_url) DO UPDATE SET
+      client_id = excluded.client_id,
+      client_secret = excluded.client_secret
+  `),
+
+  getByInstance: db.prepare("SELECT * FROM oauth_apps WHERE instance_url = ?"),
+};
+
+// OAuth token operations
+export const oauthTokenQueries = {
+  create: db.prepare(`
+    INSERT INTO oauth_tokens (oauth_app_id, access_token, username, instance_url, expires_at)
+    VALUES (?, ?, ?, ?, ?)
+  `),
+
+  getByInstanceAndUsername: db.prepare(`
+    SELECT * FROM oauth_tokens
+    WHERE instance_url = ? AND username = ?
+    ORDER BY created_at DESC
+    LIMIT 1
+  `),
+
+  delete: db.prepare("DELETE FROM oauth_tokens WHERE id = ?"),
 };
 
 export default db;
