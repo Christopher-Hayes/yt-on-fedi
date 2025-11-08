@@ -433,7 +433,12 @@ export const postQueries = {
 
   getByApId: createQueryExecutor("SELECT * FROM posts WHERE ap_id = ?"),
 
-  getByVideoId: createQueryExecutor("SELECT * FROM posts WHERE video_id = ?"),
+  getByVideoId: createQueryExecutor(`
+    SELECT p.*, v.* 
+    FROM posts p
+    JOIN videos v ON p.video_id = v.id
+    WHERE p.video_id = ?
+  `),
 
   getPublished: createQueryExecutor(`
     SELECT p.*, v.* 

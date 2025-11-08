@@ -2,12 +2,12 @@ import {
   Accept,
   Application,
   Create,
+  Document,
   Endpoints,
   Follow,
   Note,
   Person,
   Undo,
-  Video as FedifyVideo,
   createFederation,
   exportJwk,
   generateCryptoKeyPair,
@@ -146,7 +146,7 @@ if (!globalForFederation.federationInitialized) {
       : Temporal.Now.instant();
 
     // Prepare attachments array
-    const attachments: FedifyVideo[] = [];
+    const attachments: Document[] = [];
 
     // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
     const videoUrl = post.cloudflare_playback_hls || post.file_path;
@@ -161,7 +161,7 @@ if (!globalForFederation.federationInitialized) {
         : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
 
       attachments.push(
-        new FedifyVideo({
+        new Document({
           url: new URL(finalUrl),
           mediaType: videoType,
           name: post.title,
@@ -232,7 +232,7 @@ if (!globalForFederation.federationInitialized) {
           : Temporal.Now.instant();
 
         // Prepare attachments array
-        const attachments: FedifyVideo[] = [];
+        const attachments: Document[] = [];
 
         // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
         const videoUrl = post.cloudflare_playback_hls || post.file_path;
@@ -247,7 +247,7 @@ if (!globalForFederation.federationInitialized) {
             : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
 
           attachments.push(
-            new FedifyVideo({
+            new Document({
               url: new URL(finalUrl),
               mediaType: videoType,
               name: post.title,
