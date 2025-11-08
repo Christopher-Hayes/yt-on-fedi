@@ -7,6 +7,7 @@ import {
   type Post,
   type OAuthToken,
 } from "@/util/databaseD1";
+import { checkRateLimit } from "@/util/rateLimit";
 
 /**
  * Post a comment on a video using the user's Mastodon account
@@ -47,6 +48,41 @@ export async function POST(
       return NextResponse.json(
         { error: "OAuth token not found. Please log in again." },
         { status: 401 },
+      );
+    }
+
+    // Check if token has expired
+    if (tokenRecord.expires_at) {
+      const expiresAt = new Date(tokenRecord.expires_at);
+      if (expiresAt < new Date()) {
+        // Token expired - delete it and require re-authentication
+        await oauthTokenQueries.delete.run(tokenRecord.id);
+        return NextResponse.json(
+          { error: "OAuth token expired. Please log in again." },
+          { status: 401 },
+        );
+      }
+    }
+
+    // Rate limiting - prevent spam
+    const rateLimitKey = `${instanceUrl}:${username}`;
+    const rateLimit = checkRateLimit(rateLimitKey);
+
+    if (!rateLimit.allowed) {
+      const resetIn = Math.ceil((rateLimit.resetAt - Date.now()) / 1000 / 60);
+      return NextResponse.json(
+        {
+          error: `Rate limit exceeded. Please try again in ${resetIn} minutes.`,
+          resetAt: rateLimit.resetAt,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(
+              Math.ceil((rateLimit.resetAt - Date.now()) / 1000),
+            ),
+          },
+        },
       );
     }
 

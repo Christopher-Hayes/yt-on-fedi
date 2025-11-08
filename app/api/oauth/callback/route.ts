@@ -124,13 +124,16 @@ export async function GET(request: Request) {
     const accountData = await accountResponse.json();
     const username = accountData.username;
 
-    // Store the token
+    // Store the token with 24-hour expiration for security
+    // User will need to re-authenticate after 24 hours
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
     await oauthTokenQueries.create.run(
       app.id,
       access_token,
       username,
       normalizedState,
-      null, // expires_at - Mastodon tokens don't expire by default
+      expiresAt,
     );
 
     // Store the token in a cookie and redirect to the video page
@@ -155,7 +158,7 @@ export async function GET(request: Request) {
       httpOnly: true,
       secure: isProduction, // Only require HTTPS in production
       sameSite: "lax" as const,
-      maxAge: 60 * 60 * 24 * 365, // 1 year
+      maxAge: 60 * 60 * 24, // 24 hours - matches token expiration
       path: "/", // Make sure cookie is available site-wide
     };
 

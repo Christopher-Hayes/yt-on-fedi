@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import DOMPurify from "isomorphic-dompurify";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -347,7 +348,28 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
               <CardContent>
                 <div
                   className="prose prose-sm dark:prose-invert max-w-none"
-                  dangerouslySetInnerHTML={{ __html: reply.content }}
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(reply.content, {
+                      ALLOWED_TAGS: [
+                        "p",
+                        "br",
+                        "a",
+                        "strong",
+                        "em",
+                        "b",
+                        "i",
+                        "u",
+                        "span",
+                        "ul",
+                        "ol",
+                        "li",
+                        "blockquote",
+                        "code",
+                        "pre",
+                      ],
+                      ALLOWED_ATTR: ["href", "rel", "class", "target"],
+                    }),
+                  }}
                 />
               </CardContent>
               <CardFooter>

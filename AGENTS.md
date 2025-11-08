@@ -233,6 +233,7 @@ The app supports federated comments that work seamlessly across the fediverse:
 - **Post Comments** - Authenticated users can comment directly on the video page
 - **Federation** - Comments posted via the UI are federated across the network
 - **Real-time Updates** - Comments appear in real-time as they're received
+- **Security** - 24-hour token expiration, rate limiting, HTML sanitization
 
 #### How It Works
 
@@ -240,30 +241,50 @@ The app supports federated comments that work seamlessly across the fediverse:
    - Inbox handler listens for Create activities with `inReplyTo` pointing to our posts
    - Reply metadata (actor, content, timestamp) is stored in the `replies` table
    - Comments are displayed on video pages in chronological order
+   - HTML content is sanitized with DOMPurify to prevent XSS attacks
 
 2. **Posting Comments**
    - Users click "Login with Mastodon" and enter their instance URL
    - OAuth app is registered dynamically with their instance
    - User authorizes the app and is redirected back with an access token
-   - Token is stored securely and used to post comments via Mastodon API
+   - Token is stored with 24-hour expiration for security
    - Comments are posted as replies to the video's ActivityPub post
+   - Rate limiting prevents spam (10 comments per 15 minutes)
 
-3. **OAuth Flow**
+3. **OAuth Flow & Security**
    - `POST /api/oauth/register` - Register app with Mastodon instance
    - User redirects to Mastodon for authorization
    - `GET /api/oauth/callback` - Exchange code for access token
-   - Token stored in database and cookie set for session management
+   - Token stored in database with `expires_at` timestamp (24 hours)
+   - Secure HTTP-only cookies set with 24-hour lifetime
+   - Expired tokens automatically rejected and deleted on use
+   - Users must re-authenticate after 24 hours
+
+4. **Token Management**
+   - Tokens expire after 24 hours for security
+   - Manual revocation via logout endpoint
+   - Automated cleanup script: `pnpm cleanup-tokens`
+   - Recommended: run cleanup daily via cron
 
 #### API Endpoints
 - `GET /api/comments/[videoId]` - Fetch all comments for a video
-- `POST /api/comments/[videoId]/post` - Post a new comment (requires auth)
+- `POST /api/comments/[videoId]/post` - Post a new comment (requires auth, rate limited)
 - `POST /api/oauth/register` - Register OAuth app with Mastodon instance
 - `GET /api/oauth/callback` - OAuth callback handler
+- `POST /api/oauth/logout` - Revoke token and clear cookies
 
 #### Database Tables
 - **replies** - Stores comment metadata from ActivityPub
 - **oauth_apps** - Registered OAuth apps per Mastodon instance
-- **oauth_tokens** - User access tokens for posting comments
+- **oauth_tokens** - User access tokens with `expires_at` timestamp
+
+#### Security Features
+- **Token Expiration** - All tokens expire after 24 hours
+- **HTML Sanitization** - DOMPurify whitelist-based sanitization
+- **Rate Limiting** - 10 comments per 15 minutes per user
+- **Secure Cookies** - HTTP-only, secure flag in production
+- **Automatic Cleanup** - Expired tokens deleted on use and via script
+- **Token Revocation** - Manual logout deletes token immediately
 
 ### Authentication System
 
@@ -415,6 +436,11 @@ pnpm migrate-avatars-to-r2 -- --delete-local
 pnpm migrate-captions-to-stream
 # Or with deletion of local files after successful upload:
 pnpm migrate-captions-to-stream -- --delete-local
+
+# Security: Clean up expired OAuth tokens
+pnpm cleanup-tokens
+# Recommended: run daily via cron at 2 AM
+# 0 2 * * * cd /path/to/app && pnpm cleanup-tokens
 ```
 
 ## Environment Configuration
@@ -578,6 +604,28 @@ Cloudflare R2 is used to store static assets like channel avatars and thumbnails
 - Protected admin routes via middleware
 - Automatic session expiration and refresh
 
+### OAuth Token Security ✅ **ENHANCED**
+- **24-Hour Expiration** - All OAuth tokens expire 24 hours after creation
+- **Automatic Cleanup** - Expired tokens rejected and deleted on use
+- **Manual Revocation** - Users can logout to immediately delete tokens
+- **Secure Storage** - Tokens stored in database, never exposed to client
+- **HTTP-Only Cookies** - Session cookies with 24-hour lifetime
+- **Cleanup Script** - `pnpm cleanup-tokens` removes expired tokens
+- **Cron Recommendation** - Run cleanup daily at 2 AM
+
+### Rate Limiting ✅ **IMPLEMENTED**
+- **Comment Posting** - 10 comments per 15 minutes per user
+- **In-Memory Tracking** - Resets on server restart
+- **429 Status** - Returns Retry-After header when limit exceeded
+- **Configuration** - Adjustable in `util/rateLimit.ts`
+
+### Content Sanitization ✅ **IMPLEMENTED**
+- **DOMPurify** - Whitelist-based HTML sanitization
+- **XSS Prevention** - Prevents malicious federated content
+- **Allowed Tags** - p, br, a, strong, em, b, i, u, span, ul, ol, li, blockquote, code, pre
+- **Allowed Attributes** - href, rel, class, target only
+- **Applied Everywhere** - All federated comment HTML sanitized
+
 ### Video Downloads
 - URL validation for YouTube domains only
 - File path sanitization to prevent directory traversal
@@ -595,6 +643,14 @@ Cloudflare R2 is used to store static assets like channel avatars and thumbnails
 - Prepared statements prevent SQL injection
 - Transaction wrapping for data integrity
 - Regular database backups recommended
+
+### Security Best Practices
+1. **Run token cleanup daily**: `0 2 * * * cd /path/to/app && pnpm cleanup-tokens`
+2. **Monitor rate limits**: Check logs for 429 errors indicating abuse
+3. **Review token usage**: Use database queries to audit active tokens
+4. **Keep dependencies updated**: Especially DOMPurify and Fedify
+5. **Enable HTTPS**: Required for OAuth and federation security
+6. **Backup database regularly**: Includes sensitive OAuth app credentials
 
 ## Testing Instructions
 

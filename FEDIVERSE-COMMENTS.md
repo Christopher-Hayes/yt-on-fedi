@@ -217,27 +217,36 @@ Component State:
 
 ### Security Considerations
 
-1. **OAuth Token Storage**
-   - Tokens stored in database, not local storage
-   - Secure HTTP-only cookies for session management
+1. **OAuth Token Storage & Expiration** ✅ **IMPLEMENTED**
+   - Tokens stored in database with automatic 24-hour expiration
+   - Secure HTTP-only cookies for session management (24-hour lifetime)
+   - Expired tokens automatically rejected and deleted on use
    - Instance URL and username validation
+   - Users must re-authenticate after 24 hours for security
 
-2. **Content Sanitization**
-   - HTML content from fediverse is displayed using `dangerouslySetInnerHTML`
-   - Consider adding HTML sanitization library for production
+2. **Content Sanitization** ✅ **IMPLEMENTED**
+   - HTML content from fediverse sanitized using DOMPurify
+   - Whitelist-based approach: only safe HTML tags allowed
+   - Prevents XSS attacks from malicious federated content
+   - Allowed tags: p, br, a, strong, em, b, i, u, span, ul, ol, li, blockquote, code, pre
+   - Allowed attributes: href, rel, class, target
 
-3. **HTTPS Required**
+3. **Rate Limiting** ✅ **IMPLEMENTED**
+   - Comment posting limited to 10 comments per 15 minutes per user
+   - In-memory rate limiting (per-instance, resets on restart)
+   - Returns 429 status with Retry-After header when limit exceeded
+   - Prevents spam and abuse effectively
+
+4. **HTTPS Required**
    - OAuth flow requires HTTPS for security
    - Redirect URIs must match exactly
+   - Cookies use secure flag in production
 
-4. **Rate Limiting**
-   - Consider adding rate limits to comment posting
-   - Prevent spam and abuse
-
-5. **Token Expiration**
-   - Mastodon tokens don't expire by default
-   - Add refresh token support if needed
-   - Handle token revocation gracefully
+5. **Token Revocation** ✅ **IMPLEMENTED**
+   - Users can manually logout to revoke tokens
+   - Logout endpoint deletes token from database immediately
+   - Automated cleanup script removes expired tokens
+   - Run `pnpm cleanup-tokens` to purge expired tokens
 
 ### Testing Checklist
 
@@ -265,6 +274,30 @@ Component State:
 5. **Mentions** - No autocomplete or special handling
 6. **Media Attachments** - Comments with images not fully supported
 7. **Content Warnings** - Not displayed or supported in UI
+
+### Security Maintenance
+
+**Automated Token Cleanup**
+Run this script periodically via cron to delete expired tokens:
+
+```bash
+# Daily at 2 AM
+0 2 * * * cd /path/to/app && pnpm cleanup-tokens
+
+# Or manually
+pnpm cleanup-tokens
+```
+
+**Token Expiration Policy**
+- Tokens expire 24 hours after creation
+- Cookies expire 24 hours after login
+- Expired tokens are automatically rejected on use
+- Users see friendly message to re-authenticate
+
+**Rate Limiting Configuration**
+Adjust limits in `util/rateLimit.ts`:
+- `RATE_LIMIT_WINDOW_MS` - Time window (default: 15 minutes)
+- `MAX_COMMENTS_PER_WINDOW` - Max comments per window (default: 10)
 
 ### Future Enhancements
 
@@ -318,8 +351,22 @@ Run the app once to automatically create new tables:
 1. **HTTPS Required** - OAuth will not work over HTTP
 2. **Database Backup** - New tables will be created on first run
 3. **Testing** - Test OAuth flow with real Mastodon instance
-4. **Cookie Security** - Ensure secure cookies are enabled in production
-5. **CORS** - No special CORS configuration needed
+4. **Cookie Security** - Secure cookies enabled automatically in production
+5. **Token Cleanup** - Set up cron job to run `pnpm cleanup-tokens` daily
+6. **Rate Limiting** - In-memory limits reset on server restart
+7. **CORS** - No special CORS configuration needed
+
+### Security Checklist
+
+- ✅ OAuth tokens expire after 24 hours
+- ✅ Cookies expire after 24 hours
+- ✅ Expired tokens automatically deleted on use
+- ✅ HTML content sanitized with DOMPurify
+- ✅ Rate limiting prevents spam (10 per 15 min)
+- ✅ Manual token revocation via logout
+- ✅ Automated cleanup script available
+- ✅ Secure HTTP-only cookies
+- ✅ HTTPS enforced in production
 
 ## Summary
 

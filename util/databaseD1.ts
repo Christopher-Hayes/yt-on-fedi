@@ -590,6 +590,18 @@ export const oauthTokenQueries = {
   `),
 
   delete: createQueryExecutor("DELETE FROM oauth_tokens WHERE id = ?"),
+
+  deleteExpired: createQueryExecutor(`
+    DELETE FROM oauth_tokens
+    WHERE expires_at IS NOT NULL 
+    AND datetime(expires_at) < datetime('now')
+  `),
+
+  countActive: createQueryExecutor(`
+    SELECT COUNT(*) as count 
+    FROM oauth_tokens 
+    WHERE expires_at IS NULL OR datetime(expires_at) >= datetime('now')
+  `),
 };
 
 /**
