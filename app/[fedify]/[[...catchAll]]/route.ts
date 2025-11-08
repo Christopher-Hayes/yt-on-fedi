@@ -15,8 +15,8 @@ if (!globalThis.CryptoKey) {
 
 // Polyfill ArrayBuffer.prototype.transfer for Node.js < 20
 if (!ArrayBuffer.prototype.transfer) {
-  // @ts-ignore - Polyfill for older Node versions
-  ArrayBuffer.prototype.transfer = function (newByteLength) {
+  // biome-ignore lint/suspicious/noExplicitAny: Polyfill for older Node versions
+  (ArrayBuffer.prototype as any).transfer = function (newByteLength?: number) {
     const newLength = newByteLength ?? this.byteLength;
     const newBuffer = new ArrayBuffer(newLength);
     const copyLength = Math.min(this.byteLength, newLength);
