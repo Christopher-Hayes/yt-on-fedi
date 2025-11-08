@@ -216,9 +216,8 @@ export default function VideoPlayer({
           }`}
           autoPlay={hasInteracted}
           googleCast={{
-            // Use Google's default receiver app ID for testing
-            // Replace with your own receiver app ID for production
-            receiverApplicationId: "CC1AD845",
+            receiverApplicationId:
+              process.env.NEXT_PUBLIC_GOOGLE_CAST_RECEIVER_APP_ID || "CC1AD845",
           }}
         >
           <MediaProvider>
