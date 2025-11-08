@@ -284,6 +284,22 @@ if (!globalForFederation.federationInitialized) {
     },
   );
 
+  // Followers collection dispatcher (empty collection since we don't support follows)
+  federation.setFollowersDispatcher(
+    "/users/{identifier}/followers",
+    async (_ctx, identifier) => {
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user || user.username !== identifier) {
+        return null;
+      }
+
+      // Return empty collection - we don't support followers
+      return {
+        items: [],
+      };
+    },
+  );
+
   // Inbox handler to process incoming activities
   federation
     .setInboxListeners("/users/{identifier}/inbox", "/inbox")
