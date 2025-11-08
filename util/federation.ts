@@ -36,453 +36,447 @@ const ORIGIN = `https://${SERVER_DOMAIN}/`;
 // Temp KV store for development
 const kv = new MemoryKvStore();
 
-export const federation = createFederation<void>({
-  // For production, a more persistent KV store should be used
-  kv,
-  signatureTimeWindow: { minutes: 5 },
-});
+// Use globalThis to prevent duplicate initialization across module reloads in Next.js
+const globalForFederation = globalThis as unknown as {
+  federation?: ReturnType<typeof createFederation<void>>;
+  federationInitialized?: boolean;
+};
+
+export const federation =
+  globalForFederation.federation ??
+  createFederation<void>({
+    // For production, a more persistent KV store should be used
+    kv,
+    signatureTimeWindow: { minutes: 5 },
+  });
+
+// Always cache the federation instance to prevent re-initialization
+globalForFederation.federation = federation;
 
 export const context = federation.createContext(new URL(ORIGIN));
 
-// Allow the remote server to fetch this server's instance actor
-federation
-  .setActorDispatcher("/users/{identifier}", async (context, identifier) => {
-    // Check if it's the instance actor
-    if (identifier === INSTANCE_ACTOR) {
+// Only initialize federation setup once
+if (!globalForFederation.federationInitialized) {
+  globalForFederation.federationInitialized = true;
+
+  // Allow the remote server to fetch this server's instance actor
+  federation
+    .setActorDispatcher("/users/{identifier}", async (context, identifier) => {
+      // Check if it's the instance actor
+      if (identifier === INSTANCE_ACTOR) {
+        const keyPairs = await context.getActorKeyPairs(identifier);
+        const publicKey = keyPairs[0]?.cryptographicKey ?? undefined;
+
+        return new Application({
+          id: context.getActorUri(identifier),
+          name: "Instance Actor",
+          summary: "This is the server's instance actor.",
+          preferredUsername: identifier,
+          url: new URL("/", context.url),
+          inbox: context.getInboxUri(identifier),
+          endpoints: new Endpoints({
+            sharedInbox: context.getInboxUri(),
+          }),
+          publicKey,
+          assertionMethods: keyPairs.map((keyPair) => keyPair.multikey),
+        });
+      }
+
+      // Handle the actual user actor
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user || user.username !== identifier) {
+        return null;
+      }
+
       const keyPairs = await context.getActorKeyPairs(identifier);
       const publicKey = keyPairs[0]?.cryptographicKey ?? undefined;
 
-      return new Application({
+      return new Person({
         id: context.getActorUri(identifier),
-        name: "Instance Actor",
-        summary: "This is the server's instance actor.",
-        preferredUsername: identifier,
-        url: new URL("/", context.url),
+        name: user.display_name,
+        preferredUsername: user.username,
+        summary: user.bio ?? undefined,
+        url: new URL(`/@${user.username}`, context.url),
         inbox: context.getInboxUri(identifier),
+        outbox: context.getOutboxUri(identifier),
+        followers: context.getFollowersUri(identifier),
         endpoints: new Endpoints({
           sharedInbox: context.getInboxUri(),
         }),
         publicKey,
         assertionMethods: keyPairs.map((keyPair) => keyPair.multikey),
       });
-    }
+    })
+    // Set the key pairs dispatcher to generate and store the key pair for actors
+    .setKeyPairsDispatcher(async (context, identifier) => {
+      const entry = await kv.get<{
+        privateKey: JsonWebKey;
+        publicKey: JsonWebKey;
+      }>([identifier]);
 
-    // Handle the actual user actor
-    const user = (await userQueries.get.get()) as User | undefined;
-    if (!user || user.username !== identifier) {
-      return null;
-    }
+      if (entry == null || entry.privateKey == null) {
+        // Generate a new key pair at the first time:
+        const { privateKey, publicKey } =
+          await generateCryptoKeyPair("RSASSA-PKCS1-v1_5");
+        // Store the generated key pair to the KV database in JWK format:
+        await kv.set([identifier], {
+          privateKey: await exportJwk(privateKey),
+          publicKey: await exportJwk(publicKey),
+        });
 
-    const keyPairs = await context.getActorKeyPairs(identifier);
-    const publicKey = keyPairs[0]?.cryptographicKey ?? undefined;
-
-    return new Person({
-      id: context.getActorUri(identifier),
-      name: user.display_name,
-      preferredUsername: user.username,
-      summary: user.bio ?? undefined,
-      url: new URL(`/@${user.username}`, context.url),
-      inbox: context.getInboxUri(identifier),
-      outbox: context.getOutboxUri(identifier),
-      followers: context.getFollowersUri(identifier),
-      endpoints: new Endpoints({
-        sharedInbox: context.getInboxUri(),
-      }),
-      publicKey,
-      assertionMethods: keyPairs.map((keyPair) => keyPair.multikey),
-    });
-  })
-  // Set the key pairs dispatcher to generate and store the key pair for actors
-  .setKeyPairsDispatcher(async (context, identifier) => {
-    const entry = await kv.get<{
-      privateKey: JsonWebKey;
-      publicKey: JsonWebKey;
-    }>([identifier]);
-
-    if (entry == null || entry.privateKey == null) {
-      // Generate a new key pair at the first time:
-      const { privateKey, publicKey } =
-        await generateCryptoKeyPair("RSASSA-PKCS1-v1_5");
-      // Store the generated key pair to the KV database in JWK format:
-      await kv.set([identifier], {
-        privateKey: await exportJwk(privateKey),
-        publicKey: await exportJwk(publicKey),
-      });
+        return [{ privateKey, publicKey }];
+      }
+      // Load the key pair from the KV database:
+      const privateKey = await importJwk(entry.privateKey, "private");
+      const publicKey = await importJwk(entry.publicKey, "public");
 
       return [{ privateKey, publicKey }];
-    }
-    // Load the key pair from the KV database:
-    const privateKey = await importJwk(entry.privateKey, "private");
-    const publicKey = await importJwk(entry.publicKey, "public");
+    });
 
-    return [{ privateKey, publicKey }];
-  });
-
-// Helper function to build a Note object for a post
-async function buildNoteForPost(
-  ctx: Context<void>,
-  post: Post & DbVideo,
-  user: User,
-): Promise<Note> {
-  // Convert published_at string to Temporal.Instant
-  // @ts-ignore - Temporal polyfill version mismatch
-  const publishedInstant: Temporal.Instant | null = post.published_at
-    ? Temporal.Instant.from(new Date(post.published_at).toISOString())
-    : null;
-
-  // Prepare attachments array
-  const attachments: FedifyVideo[] = [];
-
-  // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
-  const videoUrl = post.cloudflare_playback_hls || post.file_path;
-  const videoType = post.cloudflare_playback_hls
-    ? "application/x-mpegurl"
-    : "video/mp4";
-
-  if (videoUrl) {
-    // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
-    const finalUrl = post.cloudflare_playback_hls
-      ? videoUrl
-      : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
-
-    attachments.push(
-      new FedifyVideo({
-        url: new URL(finalUrl),
-        mediaType: videoType,
-        name: post.title,
-      }),
-    );
-  }
-
-  // Create the Note object for the post
-  return new Note({
-    id: new URL(post.ap_id),
-    url: new URL(post.ap_url),
-    attributedTo: ctx.getActorUri(user.username),
-    content: post.content,
+  // Helper function to build a Note object for a post
+  async function buildNoteForPost(
+    ctx: Context<void>,
+    post: Post & DbVideo,
+    user: User,
+  ): Promise<Note> {
+    // Convert published_at string to Temporal.Instant
     // @ts-ignore - Temporal polyfill version mismatch
-    published: publishedInstant,
-    attachments: attachments.length > 0 ? attachments : undefined,
-    to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-    cc: ctx.getFollowersUri(user.username),
-    // Add replies collection so other servers know where to send replies
-    replies: new Collection({
-      id: new URL(`${post.ap_id}/replies`),
-      totalItems: 0, // We'll update this when we have actual replies
-    }),
-  });
-}
+    const publishedInstant: Temporal.Instant | null = post.published_at
+      ? Temporal.Instant.from(new Date(post.published_at).toISOString())
+      : null;
 
-// Object dispatcher to serve individual posts at /posts/{id}
-// This is the canonical ActivityPub object URL
-federation.setObjectDispatcher(Note, "/posts/{id}", async (ctx, values) => {
-  const postId = Number(values.id);
-  if (Number.isNaN(postId)) {
-    return null;
+    // Prepare attachments array
+    const attachments: FedifyVideo[] = [];
+
+    // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
+    const videoUrl = post.cloudflare_playback_hls || post.file_path;
+    const videoType = post.cloudflare_playback_hls
+      ? "application/x-mpegurl"
+      : "video/mp4";
+
+    if (videoUrl) {
+      // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
+      const finalUrl = post.cloudflare_playback_hls
+        ? videoUrl
+        : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
+
+      attachments.push(
+        new FedifyVideo({
+          url: new URL(finalUrl),
+          mediaType: videoType,
+          name: post.title,
+        }),
+      );
+    }
+
+    // Create the Note object for the post
+    return new Note({
+      id: new URL(post.ap_id),
+      url: new URL(post.ap_url),
+      attributedTo: ctx.getActorUri(user.username),
+      content: post.content,
+      // @ts-ignore - Temporal polyfill version mismatch
+      published: publishedInstant,
+      attachments: attachments.length > 0 ? attachments : undefined,
+      to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+      cc: ctx.getFollowersUri(user.username),
+      // Add replies collection so other servers know where to send replies
+      replies: new Collection({
+        id: new URL(`${post.ap_id}/replies`),
+        totalItems: 0, // We'll update this when we have actual replies
+      }),
+    });
   }
 
-  const post = (await postQueries.getById.get(postId)) as
-    | (Post & DbVideo)
-    | undefined;
-  if (!post || !post.is_published) {
-    return null;
-  }
-
-  const user = (await userQueries.get.get()) as User | undefined;
-  if (!user) {
-    return null;
-  }
-
-  return buildNoteForPost(ctx, post, user);
-});
-
-// Object dispatcher to serve posts at /video/{id} for content negotiation
-// When users paste a video URL into Mastodon search, this makes it discoverable
-federation.setObjectDispatcher(Note, "/video/{id}", async (ctx, values) => {
-  const videoId = Number(values.id);
-  if (Number.isNaN(videoId)) {
-    return null;
-  }
-
-  // Get post by video_id instead of post id
-  const post = (await postQueries.getByVideoId.get(videoId)) as
-    | (Post & DbVideo)
-    | undefined;
-  if (!post || !post.is_published) {
-    return null;
-  }
-
-  const user = (await userQueries.get.get()) as User | undefined;
-  if (!user) {
-    return null;
-  }
-
-  return buildNoteForPost(ctx, post, user);
-});
-
-// Outbox dispatcher to serve published posts
-federation.setOutboxDispatcher(
-  "/users/{identifier}/outbox",
-  async (ctx, identifier) => {
-    const user = (await userQueries.get.get()) as User | undefined;
-    if (!user || user.username !== identifier) {
+  // Object dispatcher to serve posts at /video/{id}
+  // This makes videos discoverable when users paste the video URL into Mastodon
+  federation.setObjectDispatcher(Note, "/video/{id}", async (ctx, values) => {
+    const videoId = Number(values.id);
+    if (Number.isNaN(videoId)) {
       return null;
     }
 
-    // Get all published posts
-    const publishedPosts = (await postQueries.getPublished.all()) as Array<
-      Post & DbVideo
-    >;
+    // Get post by video_id
+    const post = (await postQueries.getByVideoId.get(videoId)) as
+      | (Post & DbVideo)
+      | undefined;
+    if (!post || !post.is_published) {
+      return null;
+    }
 
-    const items = publishedPosts.map((post) => {
-      // Convert published_at string to Temporal.Instant
-      // @ts-ignore - Temporal polyfill version mismatch between dependencies
-      const publishedInstant: Temporal.Instant | null = post.published_at
-        ? Temporal.Instant.from(new Date(post.published_at).toISOString())
-        : null;
-
-      // Prepare attachments array
-      const attachments: FedifyVideo[] = [];
-
-      // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
-      const videoUrl = post.cloudflare_playback_hls || post.file_path;
-      const videoType = post.cloudflare_playback_hls
-        ? "application/x-mpegurl"
-        : "video/mp4";
-
-      if (videoUrl) {
-        // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
-        const finalUrl = post.cloudflare_playback_hls
-          ? videoUrl
-          : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
-
-        attachments.push(
-          new FedifyVideo({
-            url: new URL(finalUrl),
-            mediaType: videoType,
-            name: post.title,
-          }),
-        );
-      }
-
-      // Create the Note object for the post
-      const note = new Note({
-        id: new URL(post.ap_id),
-        url: new URL(post.ap_url),
-        content: post.content,
-        // @ts-ignore - Temporal polyfill version mismatch
-        published: publishedInstant,
-        attachments: attachments.length > 0 ? attachments : undefined,
-        to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-        cc: ctx.getFollowersUri(identifier),
-        // Add replies collection so other servers know where to send replies
-        replies: new Collection({
-          id: new URL(`${post.ap_id}/replies`),
-          totalItems: 0, // We'll update this when we have actual replies
-        }),
-      });
-
-      // Wrap in Create activity
-      return new Create({
-        id: new URL(`${post.ap_id}/activity`),
-        actor: ctx.getActorUri(identifier),
-        object: note,
-        // @ts-ignore - Temporal polyfill version mismatch
-        published: publishedInstant,
-        to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-        cc: ctx.getFollowersUri(identifier),
-      });
-    });
-
-    return { items };
-  },
-);
-
-// Inbox handler to process incoming activities
-federation
-  .setInboxListeners("/users/{identifier}/inbox", "/inbox")
-  .on(Follow, async (ctx, follow) => {
-    // Only handle follows for our actual user, not the instance actor
     const user = (await userQueries.get.get()) as User | undefined;
     if (!user) {
-      console.error("No user found in database");
-      return;
+      return null;
     }
 
-    const followerActorId = follow.actorId;
-    if (!followerActorId) {
-      console.error("Follow activity missing actor ID");
-      return;
-    }
+    return buildNoteForPost(ctx, post, user);
+  });
 
-    // Get the follower's actor information
-    const followerActor = await follow.getActor();
-    if (!followerActor) {
-      console.error("Could not retrieve follower actor");
-      return;
-    }
-
-    // Get inbox URLs
-    const inbox = followerActor.inboxId;
-    const sharedInbox = followerActor.endpoints?.sharedInbox;
-
-    if (!inbox) {
-      console.error("Follower actor missing inbox");
-      return;
-    }
-
-    try {
-      // Add to followers table
-      await followerQueries.add.run(
-        followerActorId.href,
-        inbox.href,
-        sharedInbox?.href ?? null,
-      );
-      console.log(`New follower: ${followerActorId.href}`);
-
-      // Send Accept activity back
-      const accept = new Accept({
-        actor: follow.objectId,
-        object: follow,
-      });
-
-      await ctx.sendActivity(
-        { identifier: user.username },
-        followerActor,
-        accept,
-      );
-      console.log(`Sent Accept to ${followerActorId.href}`);
-    } catch (error) {
-      console.error("Error handling Follow activity:", error);
-    }
-  })
-  .on(Create, async (ctx, create) => {
-    // Handle Create activities (replies/comments)
-    try {
-      const object = await create.getObject();
-
-      // Check if it's a Note (typical for replies)
-      if (!(object instanceof Note)) {
-        console.log("Create activity object is not a Note, skipping");
-        return;
+  // Outbox dispatcher to serve published posts
+  federation.setOutboxDispatcher(
+    "/users/{identifier}/outbox",
+    async (ctx, identifier) => {
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user || user.username !== identifier) {
+        return null;
       }
 
-      const note = object;
+      // Get all published posts
+      const publishedPosts = (await postQueries.getPublished.all()) as Array<
+        Post & DbVideo
+      >;
 
-      // Access the inReplyTo property using the raw object
-      // biome-ignore lint/suspicious/noExplicitAny: Fedify doesn't expose inReplyTo in TypeScript types
-      const noteObj = note as any;
-      const inReplyToValue = noteObj.inReplyTo;
+      const items = publishedPosts.map((post) => {
+        // Convert published_at string to Temporal.Instant
+        // @ts-ignore - Temporal polyfill version mismatch between dependencies
+        const publishedInstant: Temporal.Instant | null = post.published_at
+          ? Temporal.Instant.from(new Date(post.published_at).toISOString())
+          : null;
 
-      if (!inReplyToValue) {
-        console.log("Note is not a reply, skipping");
-        return;
-      }
+        // Prepare attachments array
+        const attachments: FedifyVideo[] = [];
 
-      // Extract inReplyTo URL - it can be a URL directly or wrapped in an object
-      let inReplyToUrl: string | undefined;
-      if (typeof inReplyToValue === "string") {
-        inReplyToUrl = inReplyToValue;
-      } else if (inReplyToValue instanceof URL) {
-        inReplyToUrl = inReplyToValue.href;
-      } else if (
-        inReplyToValue &&
-        typeof inReplyToValue === "object" &&
-        "id" in inReplyToValue
-      ) {
-        inReplyToUrl = inReplyToValue.id?.href;
-      }
+        // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
+        const videoUrl = post.cloudflare_playback_hls || post.file_path;
+        const videoType = post.cloudflare_playback_hls
+          ? "application/x-mpegurl"
+          : "video/mp4";
 
-      if (!inReplyToUrl) {
-        console.log("Could not extract inReplyTo URL");
-        return;
-      }
+        if (videoUrl) {
+          // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
+          const finalUrl = post.cloudflare_playback_hls
+            ? videoUrl
+            : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
 
-      // Check if this is a reply to one of our posts
-      const post = (await postQueries.getByApId.get(inReplyToUrl)) as
-        | Post
-        | undefined;
-      if (!post) {
-        console.log(`Reply not for our post: ${inReplyToUrl}`);
-        return;
-      }
-
-      // Get actor information
-      const actor = await note.getAttribution();
-      if (!actor || !(actor instanceof Person)) {
-        console.error("Could not retrieve actor for reply");
-        return;
-      }
-
-      const actorId = actor.id?.href;
-      const actorUrlObj = actor.url;
-      const actorUrl =
-        actorUrlObj instanceof URL
-          ? actorUrlObj.href
-          : actorUrlObj?.toString() || actorId;
-      const actorUsername = (actor.preferredUsername || "unknown").toString();
-      const actorDisplayName = actor.name?.toString() || actorUsername;
-
-      // Get avatar from icon property
-      const iconObj = await actor.getIcon();
-      let actorAvatarUrl: string | null = null;
-      if (iconObj) {
-        const iconUrl = iconObj.url;
-        if (iconUrl instanceof URL) {
-          actorAvatarUrl = iconUrl.href;
-        } else if (typeof iconUrl === "string") {
-          actorAvatarUrl = iconUrl;
+          attachments.push(
+            new FedifyVideo({
+              url: new URL(finalUrl),
+              mediaType: videoType,
+              name: post.title,
+            }),
+          );
         }
-      }
 
-      const noteId = note.id?.href;
-      const content = note.content?.toString() || "";
-      const published = note.published?.toString() || new Date().toISOString();
+        // Create the Note object for the post
+        const note = new Note({
+          id: new URL(post.ap_id),
+          url: new URL(post.ap_url),
+          content: post.content,
+          // @ts-ignore - Temporal polyfill version mismatch
+          published: publishedInstant,
+          attachments: attachments.length > 0 ? attachments : undefined,
+          to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+          cc: ctx.getFollowersUri(identifier),
+          // Add replies collection so other servers know where to send replies
+          replies: new Collection({
+            id: new URL(`${post.ap_id}/replies`),
+            totalItems: 0, // We'll update this when we have actual replies
+          }),
+        });
 
-      if (!actorId || !noteId || !actorUrl) {
-        console.error("Reply missing required fields");
+        // Wrap in Create activity
+        return new Create({
+          id: new URL(`${post.ap_id}/activity`),
+          actor: ctx.getActorUri(identifier),
+          object: note,
+          // @ts-ignore - Temporal polyfill version mismatch
+          published: publishedInstant,
+          to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+          cc: ctx.getFollowersUri(identifier),
+        });
+      });
+
+      return { items };
+    },
+  );
+
+  // Inbox handler to process incoming activities
+  federation
+    .setInboxListeners("/users/{identifier}/inbox", "/inbox")
+    .on(Follow, async (ctx, follow) => {
+      // Only handle follows for our actual user, not the instance actor
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user) {
+        console.error("No user found in database");
         return;
       }
 
-      // Store the reply
-      await replyQueries.create.run(
-        post.id,
-        noteId,
-        actorId,
-        actorUsername,
-        actorDisplayName,
-        actorAvatarUrl,
-        actorUrl,
-        content,
-        published,
-      );
-
-      console.log(`Stored reply from ${actorUsername} to post ${post.id}`);
-    } catch (error) {
-      console.error("Error handling Create activity:", error);
-    }
-  })
-  .on(Undo, async (ctx, undo) => {
-    // Handle Undo Follow (unfollow)
-    const user = (await userQueries.get.get()) as User | undefined;
-    if (!user) {
-      console.error("No user found in database");
-      return;
-    }
-
-    const undoObject = await undo.getObject();
-    if (undoObject instanceof Follow) {
-      const followerActorId = undoObject.actorId;
+      const followerActorId = follow.actorId;
       if (!followerActorId) {
-        console.error("Undo Follow activity missing actor ID");
+        console.error("Follow activity missing actor ID");
+        return;
+      }
+
+      // Get the follower's actor information
+      const followerActor = await follow.getActor();
+      if (!followerActor) {
+        console.error("Could not retrieve follower actor");
+        return;
+      }
+
+      // Get inbox URLs
+      const inbox = followerActor.inboxId;
+      const sharedInbox = followerActor.endpoints?.sharedInbox;
+
+      if (!inbox) {
+        console.error("Follower actor missing inbox");
         return;
       }
 
       try {
-        await followerQueries.remove.run(followerActorId.href);
-        console.log(`Unfollowed: ${followerActorId.href}`);
+        // Add to followers table
+        await followerQueries.add.run(
+          followerActorId.href,
+          inbox.href,
+          sharedInbox?.href ?? null,
+        );
+        console.log(`New follower: ${followerActorId.href}`);
+
+        // Send Accept activity back
+        const accept = new Accept({
+          actor: follow.objectId,
+          object: follow,
+        });
+
+        await ctx.sendActivity(
+          { identifier: user.username },
+          followerActor,
+          accept,
+        );
+        console.log(`Sent Accept to ${followerActorId.href}`);
       } catch (error) {
-        console.error("Error handling Undo Follow activity:", error);
+        console.error("Error handling Follow activity:", error);
       }
-    }
-  });
+    })
+    .on(Create, async (ctx, create) => {
+      // Handle Create activities (replies/comments)
+      try {
+        const object = await create.getObject();
+
+        // Check if it's a Note (typical for replies)
+        if (!(object instanceof Note)) {
+          console.log("Create activity object is not a Note, skipping");
+          return;
+        }
+
+        const note = object;
+
+        // Access the inReplyTo property using the raw object
+        // biome-ignore lint/suspicious/noExplicitAny: Fedify doesn't expose inReplyTo in TypeScript types
+        const noteObj = note as any;
+        const inReplyToValue = noteObj.inReplyTo;
+
+        if (!inReplyToValue) {
+          console.log("Note is not a reply, skipping");
+          return;
+        }
+
+        // Extract inReplyTo URL - it can be a URL directly or wrapped in an object
+        let inReplyToUrl: string | undefined;
+        if (typeof inReplyToValue === "string") {
+          inReplyToUrl = inReplyToValue;
+        } else if (inReplyToValue instanceof URL) {
+          inReplyToUrl = inReplyToValue.href;
+        } else if (
+          inReplyToValue &&
+          typeof inReplyToValue === "object" &&
+          "id" in inReplyToValue
+        ) {
+          inReplyToUrl = inReplyToValue.id?.href;
+        }
+
+        if (!inReplyToUrl) {
+          console.log("Could not extract inReplyTo URL");
+          return;
+        }
+
+        // Check if this is a reply to one of our posts
+        const post = (await postQueries.getByApId.get(inReplyToUrl)) as
+          | Post
+          | undefined;
+        if (!post) {
+          console.log(`Reply not for our post: ${inReplyToUrl}`);
+          return;
+        }
+
+        // Get actor information
+        const actor = await note.getAttribution();
+        if (!actor || !(actor instanceof Person)) {
+          console.error("Could not retrieve actor for reply");
+          return;
+        }
+
+        const actorId = actor.id?.href;
+        const actorUrlObj = actor.url;
+        const actorUrl =
+          actorUrlObj instanceof URL
+            ? actorUrlObj.href
+            : actorUrlObj?.toString() || actorId;
+        const actorUsername = (actor.preferredUsername || "unknown").toString();
+        const actorDisplayName = actor.name?.toString() || actorUsername;
+
+        // Get avatar from icon property
+        const iconObj = await actor.getIcon();
+        let actorAvatarUrl: string | null = null;
+        if (iconObj) {
+          const iconUrl = iconObj.url;
+          if (iconUrl instanceof URL) {
+            actorAvatarUrl = iconUrl.href;
+          } else if (typeof iconUrl === "string") {
+            actorAvatarUrl = iconUrl;
+          }
+        }
+
+        const noteId = note.id?.href;
+        const content = note.content?.toString() || "";
+        const published =
+          note.published?.toString() || new Date().toISOString();
+
+        if (!actorId || !noteId || !actorUrl) {
+          console.error("Reply missing required fields");
+          return;
+        }
+
+        // Store the reply
+        await replyQueries.create.run(
+          post.id,
+          noteId,
+          actorId,
+          actorUsername,
+          actorDisplayName,
+          actorAvatarUrl,
+          actorUrl,
+          content,
+          published,
+        );
+
+        console.log(`Stored reply from ${actorUsername} to post ${post.id}`);
+      } catch (error) {
+        console.error("Error handling Create activity:", error);
+      }
+    })
+    .on(Undo, async (ctx, undo) => {
+      // Handle Undo Follow (unfollow)
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user) {
+        console.error("No user found in database");
+        return;
+      }
+
+      const undoObject = await undo.getObject();
+      if (undoObject instanceof Follow) {
+        const followerActorId = undoObject.actorId;
+        if (!followerActorId) {
+          console.error("Undo Follow activity missing actor ID");
+          return;
+        }
+
+        try {
+          await followerQueries.remove.run(followerActorId.href);
+          console.log(`Unfollowed: ${followerActorId.href}`);
+        } catch (error) {
+          console.error("Error handling Undo Follow activity:", error);
+        }
+      }
+    });
+}
