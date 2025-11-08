@@ -13,6 +13,20 @@ if (!globalThis.CryptoKey) {
   globalThis.CryptoKey = webcrypto.CryptoKey;
 }
 
+// Polyfill ArrayBuffer.prototype.transfer for Node.js < 20
+if (!ArrayBuffer.prototype.transfer) {
+  // @ts-ignore - Polyfill for older Node versions
+  ArrayBuffer.prototype.transfer = function (newByteLength) {
+    const newLength = newByteLength ?? this.byteLength;
+    const newBuffer = new ArrayBuffer(newLength);
+    const copyLength = Math.min(this.byteLength, newLength);
+    const sourceView = new Uint8Array(this);
+    const targetView = new Uint8Array(newBuffer);
+    targetView.set(sourceView.subarray(0, copyLength));
+    return newBuffer;
+  };
+}
+
 function integrateFederation<TContextData>(
   federation: Federation<TContextData>,
   contextDataFactory: (
