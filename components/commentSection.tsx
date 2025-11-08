@@ -172,22 +172,27 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
 
   return (
     <div className="mt-8">
-      <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-        <MessageSquare className="w-6 h-6" />
-        Comments from the Fediverse
-      </h2>
+      {/* Header and login card in two-column layout on desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 mb-6 items-start">
+        <div>
+          <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
+            <MessageSquare className="w-6 h-6" />
+            Comments from the Fediverse
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Join the conversation from anywhere in the fediverse
+          </p>
+        </div>
 
-      {/* Comment form */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>Join the conversation</CardTitle>
-          <CardDescription>
+        {/* Comment form - compact card on the right on desktop */}
+        <div className="bg-secondary/40 rounded-xl p-4 lg:min-w-[400px]">
+          <h3 className="font-semibold mb-1">Join the conversation</h3>
+          <p className="text-sm text-muted-foreground mb-4">
             {isAuthenticated
               ? "Post a comment using your Mastodon account"
               : "Log in with your Mastodon account to comment"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
+
           {!isAuthenticated && !showLoginForm && (
             <Button onClick={() => setShowLoginForm(true)} className="w-full">
               Login with Mastodon
@@ -256,8 +261,8 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
               {error}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Comments list */}
       {loading ? (
