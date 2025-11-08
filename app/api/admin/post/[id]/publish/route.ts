@@ -83,7 +83,6 @@ export async function POST(
           id: new URL(publishedPost.ap_id),
           url: new URL(publishedPost.ap_url),
           content: publishedPost.content,
-          // @ts-expect-error - Temporal polyfill version mismatch
           published: publishedInstant,
           attachments: attachments.length > 0 ? attachments : undefined,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
@@ -96,7 +95,6 @@ export async function POST(
             `https://${process.env.SERVER_DOMAIN}/users/${user.username}`,
           ),
           object: note,
-          // @ts-expect-error - Temporal polyfill version mismatch
           published: publishedInstant,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
         });

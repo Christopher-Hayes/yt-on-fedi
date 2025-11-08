@@ -173,7 +173,7 @@ if (!globalForFederation.federationInitialized) {
     return new Note({
       id: new URL(post.ap_id),
       url: new URL(post.ap_url),
-      attributedTo: ctx.getActorUri(user.username),
+      attribution: ctx.getActorUri(user.username),
       content: post.content,
       published: publishedInstant,
       attachments: attachments.length > 0 ? attachments : undefined,
