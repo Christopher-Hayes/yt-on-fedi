@@ -56,25 +56,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   pages: {
     signIn: "/admin/login",
   },
-  callbacks: {
-    authorized({ auth, request: { nextUrl } }) {
-      const isLoggedIn = !!auth?.user;
-      const isOnAdminPage = nextUrl.pathname.startsWith("/admin");
-      const isOnLoginPage = nextUrl.pathname === "/admin/login";
-
-      if (isOnAdminPage && !isOnLoginPage) {
-        if (isLoggedIn) return true;
-        return false; // Redirect unauthenticated users to login page
-      }
-
-      if (isLoggedIn && isOnLoginPage) {
-        return Response.redirect(new URL("/admin", nextUrl));
-      }
-
-      return true;
-    },
-  },
   session: {
     strategy: "jwt",
   },
+  trustHost: true,
 });

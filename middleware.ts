@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 
-export async function middleware(request: NextRequest) {
+export default auth((request) => {
   const pathname = request.nextUrl.pathname;
 
   // Handle /@username URLs by redirecting to /users/username
@@ -11,27 +11,40 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(newUrl, 308); // Permanent redirect
   }
 
-  // Protect admin routes
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
-    const session = await auth();
-    if (!session) {
-      const loginUrl = new URL("/admin/login", request.url);
-      return NextResponse.redirect(loginUrl);
-    }
+  // Check authentication for admin routes
+  const isLoggedIn = !!request.auth;
+  const isOnAdminPage = pathname.startsWith("/admin");
+  const isOnAdminAPI = pathname.startsWith("/api/admin");
+  const isOnLoginPage = pathname === "/admin/login";
+
+  // Protect admin pages
+  if (isOnAdminPage && !isOnLoginPage && !isLoggedIn) {
+    const loginUrl = new URL("/admin/login", request.url);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Protect admin API routes
+  if (isOnAdminAPI && !isLoggedIn) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Redirect to admin if already logged in and trying to access login page
+  if (isOnLoginPage && isLoggedIn) {
+    const adminUrl = new URL("/admin", request.url);
+    return NextResponse.redirect(adminUrl);
   }
 
   return NextResponse.next();
-}
+});
 
 export const config = {
   matcher: [
     /*
      * Match all request paths except for the ones starting with:
-     * - api (API routes)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    "/((?!api|_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico).*)",
   ],
 };
