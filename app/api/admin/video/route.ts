@@ -15,10 +15,10 @@ export async function GET() {
   }
 
   try {
-    const videos = await videoQueries.getAll.all() as Video[];
+    const videos = (await videoQueries.getAll.all()) as Video[];
 
     // For each video, get associated post if exists
-    const videosWithPosts = videos.map((video) => {
+    const videosWithPosts = videos.map(async (video) => {
       const post = await postQueries.getByVideoId.get(video.id);
       return { ...video, post };
     });
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     );
 
     const videoId = Number(result.lastInsertRowid);
-    const video = await videoQueries.getById.get(videoId) as Video;
+    const video = (await videoQueries.getById.get(videoId)) as Video;
 
     // Create associated post
     const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";

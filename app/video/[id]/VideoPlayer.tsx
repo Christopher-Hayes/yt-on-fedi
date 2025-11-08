@@ -19,7 +19,6 @@ import {
 } from "@vidstack/react";
 import {
   SeekBackward10Icon,
-  SeekForward10Icon,
   PlayIcon,
   PauseIcon,
   MuteIcon,
@@ -84,7 +83,9 @@ export default function VideoPlayer({
 
   // Determine the best video source - prefer HLS for better compatibility
   const videoSource = cloudflarePlaybackHls || cloudflarePlaybackDash;
-  const videoType = cloudflarePlaybackHls ? "application/x-mpegurl" : "application/dash+xml";
+  const videoType = cloudflarePlaybackHls
+    ? "application/x-mpegurl"
+    : "application/dash+xml";
 
   if (!videoSource) {
     return (
@@ -117,15 +118,17 @@ export default function VideoPlayer({
       {!hasInteracted && (
         <div
           onClick={handleOverlayClick}
-          className={`absolute inset-0 z-50 cursor-pointer flex items-center justify-center transition-opacity duration-300 ${isOverlayClicked ? "opacity-0" : "opacity-100"
-            }`}
+          className={`absolute inset-0 z-50 cursor-pointer flex items-center justify-center transition-opacity duration-300 ${
+            isOverlayClicked ? "opacity-0" : "opacity-100"
+          }`}
         >
           {/* Smaller video-shaped border with controls hint */}
           <div
-            className={`relative aspect-video rounded-3xl border-[6px] border-white flex flex-col items-center justify-center transition-all duration-300 ${isOverlayClicked
-              ? "w-full scale-100"
-              : "w-[70%] md:w-[60%] hover:scale-105"
-              }`}
+            className={`relative aspect-video rounded-3xl border-[6px] border-white flex flex-col items-center justify-center transition-all duration-300 ${
+              isOverlayClicked
+                ? "w-full scale-100"
+                : "w-[70%] md:w-[60%] hover:scale-105"
+            }`}
           >
             {/* Play Video Button */}
             <div className="flex-1 flex items-center justify-center">
@@ -147,11 +150,27 @@ export default function VideoPlayer({
               {/* Left side controls */}
               <div className="flex items-center gap-2 md:gap-3">
                 {/* Stylized Play icon */}
-                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                <svg
+                  className="w-7 h-7 md:w-8 md:h-8 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  viewBox="0 0 24 24"
+                >
                   <polygon points="5 3 19 12 5 21 5 3" />
                 </svg>
                 {/* Stylized Volume icon */}
-                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                <svg
+                  className="w-7 h-7 md:w-8 md:h-8 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  viewBox="0 0 24 24"
+                >
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                 </svg>
@@ -163,7 +182,15 @@ export default function VideoPlayer({
               {/* Right side controls */}
               <div className="flex items-center">
                 {/* Stylized Fullscreen icon */}
-                <svg className="w-7 h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                <svg
+                  className="w-7 h-7 md:w-8 md:h-8 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  viewBox="0 0 24 24"
+                >
                   <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
                 </svg>
               </div>
@@ -180,8 +207,9 @@ export default function VideoPlayer({
           }}
           playsInline
           aspectRatio="16/9"
-          className={`w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
-            }`}
+          className={`w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
+            isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
+          }`}
           autoPlay={hasInteracted}
         >
           <MediaProvider>
@@ -243,7 +271,9 @@ export default function VideoPlayer({
                 )}
                 <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
                   <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white translate-y-2">
-                    {chapters.length > 0 && <TimeSlider.ChapterTitle className="mb-1" />}
+                    {chapters.length > 0 && (
+                      <TimeSlider.ChapterTitle className="mb-1" />
+                    )}
                     <TimeSlider.Value className="text-white font-mono" />
                   </div>
                 </TimeSlider.Preview>
@@ -270,7 +300,10 @@ export default function VideoPlayer({
                 onClick={() => {
                   const video = playerRef.current?.querySelector("video");
                   if (video) {
-                    video.currentTime = Math.min(video.duration, video.currentTime + 30);
+                    video.currentTime = Math.min(
+                      video.duration,
+                      video.currentTime + 30,
+                    );
                   }
                 }}
                 className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10"
@@ -290,7 +323,11 @@ export default function VideoPlayer({
               <button
                 onClick={() => setShowTimeRemaining(!showTimeRemaining)}
                 className="ml-4 flex items-center gap-1 text-sm text-white hover:bg-white/10 px-2 py-1 rounded-md transition-colors"
-                aria-label={showTimeRemaining ? "Show elapsed time" : "Show remaining time"}
+                aria-label={
+                  showTimeRemaining
+                    ? "Show elapsed time"
+                    : "Show remaining time"
+                }
               >
                 {showTimeRemaining ? (
                   <>
@@ -327,11 +364,7 @@ function PlayButtonIcon() {
   return isPaused ? <PlayIcon /> : <PauseIcon />;
 }
 
-function VolumeButtonIcon({
-  className,
-}: {
-  className?: string;
-}) {
+function VolumeButtonIcon({ className }: { className?: string }) {
   const volume = useMediaState("volume");
   const isMuted = useMediaState("muted");
 
@@ -352,7 +385,11 @@ function FullscreenButtonIcon() {
 function CaptionButtonIcon(props: { className?: string }) {
   const track = useMediaState("textTrack");
   const isOn = track && track.mode === "showing";
-  return isOn ? <ClosedCaptionsOnIcon className={`${props.className} mb-1`} /> : <ClosedCaptionsIcon className={props.className} />;
+  return isOn ? (
+    <ClosedCaptionsOnIcon className={`${props.className} mb-1`} />
+  ) : (
+    <ClosedCaptionsIcon className={props.className} />
+  );
 }
 
 function TimeRemaining() {
@@ -364,9 +401,10 @@ function TimeRemaining() {
   const minutes = Math.floor((remaining % 3600) / 60);
   const seconds = Math.floor(remaining % 60);
 
-  const formatted = hours > 0
-    ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
-    : `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const formatted =
+    hours > 0
+      ? `${hours}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+      : `${minutes}:${seconds.toString().padStart(2, "0")}`;
 
   return <>{formatted}</>;
 }

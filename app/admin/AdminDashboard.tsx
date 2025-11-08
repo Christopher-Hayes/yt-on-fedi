@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { signOut } from "next-auth/react";
+import Image from "next/image";
 import type { Video, Post } from "@/util/databaseD1";
 import {
   getVideos,
@@ -11,13 +12,27 @@ import {
   publishPost,
   unpublishPost,
 } from "@/util/videoActions";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, LogOut, Trash2, RotateCw, Eye, Upload, CircleOff } from "lucide-react";
+import {
+  Loader2,
+  LogOut,
+  Trash2,
+  RotateCw,
+  Eye,
+  Upload,
+  CircleOff,
+} from "lucide-react";
 
 interface VideoWithPost extends Video {
   post?: Post;
@@ -25,7 +40,7 @@ interface VideoWithPost extends Video {
 
 export default function AdminDashboard() {
   const [videos, setVideos] = useState<VideoWithPost[]>([]);
-  const [_isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [loading, setLoading] = useState(true);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [content, setContent] = useState("");
@@ -103,7 +118,11 @@ export default function AdminDashboard() {
   }
 
   async function handleDelete(videoId: number) {
-    if (!confirm("Are you sure you want to delete this video? This action cannot be undone.")) {
+    if (
+      !confirm(
+        "Are you sure you want to delete this video? This action cannot be undone.",
+      )
+    ) {
       return;
     }
 
@@ -121,7 +140,9 @@ export default function AdminDashboard() {
     await signOut({ callbackUrl: "/admin/login" });
   }
 
-  function getStatusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
+  function getStatusVariant(
+    status: string,
+  ): "default" | "secondary" | "destructive" | "outline" {
     const variants = {
       pending: "secondary" as const,
       downloading: "default" as const,
@@ -147,7 +168,9 @@ export default function AdminDashboard() {
         <Card className="mb-8 border-border">
           <CardHeader>
             <CardTitle>Add New Video</CardTitle>
-            <CardDescription>Download and publish a YouTube video to the fediverse</CardDescription>
+            <CardDescription>
+              Download and publish a YouTube video to the fediverse
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -215,7 +238,10 @@ export default function AdminDashboard() {
             ) : (
               <div className="space-y-4">
                 {videos.map((video) => (
-                  <Card key={video.id} className="relative overflow-hidden border-border hover:border-primary/50 transition-colors">
+                  <Card
+                    key={video.id}
+                    className="relative overflow-hidden border-border hover:border-primary/50 transition-colors"
+                  >
                     {video.status === "downloading" && (
                       <div className="absolute bottom-0 left-0 right-0 h-1 bg-secondary">
                         <div
@@ -227,38 +253,59 @@ export default function AdminDashboard() {
                     <CardContent className="p-4">
                       <div className="flex gap-4">
                         {video.thumbnail_url && (
-                          <img
+                          <Image
                             src={video.thumbnail_url}
                             alt={video.title}
-                            className="w-40 h-24 object-cover rounded bg-secondary"
+                            className="object-cover rounded bg-secondary"
+                            width={160}
+                            height={96}
                           />
                         )}
                         <div className="flex-1">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-lg">{video.title}</h3>
-                              <p className="text-sm text-muted-foreground truncate">{video.youtube_url}</p>
-                              {video.status === "downloading" && video.download_progress != null && (
-                                <p className="text-xs text-primary font-medium mt-1">
-                                  Downloading from YouTube: {video.download_progress}%
-                                </p>
-                              )}
-                              {video.status === "processing" && video.download_progress != null && (
-                                <div className="text-xs font-medium mt-1 space-y-0.5">
-                                  {video.download_progress <= 50 ? (
-                                    <p className="text-primary">
-                                      Downloading from YouTube: {Math.min(video.download_progress * 2, 100)}%
-                                    </p>
-                                  ) : (
-                                    <>
-                                      <p className="text-green-600">✓ Download complete</p>
+                              <h3 className="font-bold text-lg">
+                                {video.title}
+                              </h3>
+                              <p className="text-sm text-muted-foreground truncate">
+                                {video.youtube_url}
+                              </p>
+                              {video.status === "downloading" &&
+                                video.download_progress != null && (
+                                  <p className="text-xs text-primary font-medium mt-1">
+                                    Downloading from YouTube:{" "}
+                                    {video.download_progress}%
+                                  </p>
+                                )}
+                              {video.status === "processing" &&
+                                video.download_progress != null && (
+                                  <div className="text-xs font-medium mt-1 space-y-0.5">
+                                    {video.download_progress <= 50 ? (
                                       <p className="text-primary">
-                                        Uploading to Cloudflare Stream: {Math.min((video.download_progress - 50) * 2, 100)}%
+                                        Downloading from YouTube:{" "}
+                                        {Math.min(
+                                          video.download_progress * 2,
+                                          100,
+                                        )}
+                                        %
                                       </p>
-                                    </>
-                                  )}
-                                </div>
-                              )}
+                                    ) : (
+                                      <>
+                                        <p className="text-green-600">
+                                          ✓ Download complete
+                                        </p>
+                                        <p className="text-primary">
+                                          Uploading to Cloudflare Stream:{" "}
+                                          {Math.min(
+                                            (video.download_progress - 50) * 2,
+                                            100,
+                                          )}
+                                          %
+                                        </p>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
                             </div>
                             <Badge variant={getStatusVariant(video.status)}>
                               {video.status}
@@ -293,18 +340,16 @@ export default function AdminDashboard() {
                                 {video.post.is_published ? (
                                   <>
                                     <Button
-                                      onClick={() => handleUnpublish(video.post!.id)}
+                                      onClick={() =>
+                                        handleUnpublish(video.post!.id)
+                                      }
                                       variant="secondary"
                                       size="sm"
                                     >
                                       <CircleOff className="mr-2 h-4 w-4" />
                                       Unpublish
                                     </Button>
-                                    <Button
-                                      asChild
-                                      variant="outline"
-                                      size="sm"
-                                    >
+                                    <Button asChild variant="outline" size="sm">
                                       <a
                                         href={`/video/${video.id}`}
                                         target="_blank"
@@ -317,7 +362,9 @@ export default function AdminDashboard() {
                                   </>
                                 ) : (
                                   <Button
-                                    onClick={() => handlePublish(video.post!.id)}
+                                    onClick={() =>
+                                      handlePublish(video.post!.id)
+                                    }
                                     variant="default"
                                     size="sm"
                                   >

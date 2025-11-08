@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 interface ChannelAvatarProps {
   channelAvatarUrl?: string | null;
@@ -25,19 +26,24 @@ export default function ChannelAvatar({
 
   return (
     <>
-      <img
+      <Image
         src={channelAvatarUrl}
         alt={`${displayName} avatar`}
-        className="w-12 h-12 rounded-full shrink-0 object-cover"
+        className="rounded-full shrink-0 object-cover"
+        width={48}
+        height={48}
         onError={(e) => {
           // Fallback to letter avatar on error
           const target = e.currentTarget;
-          target.style.display = 'none';
+          target.style.display = "none";
           const fallback = target.nextElementSibling as HTMLElement;
-          if (fallback) fallback.style.display = 'flex';
+          if (fallback) fallback.style.display = "flex";
         }}
       />
-      <div className="w-12 h-12 bg-primary rounded-full items-center justify-center text-2xl text-primary-foreground font-bold shrink-0" style={{ display: 'none' }}>
+      <div
+        className="w-12 h-12 bg-primary rounded-full items-center justify-center text-2xl text-primary-foreground font-bold shrink-0"
+        style={{ display: "none" }}
+      >
         {firstLetter}
       </div>
     </>

@@ -31,13 +31,15 @@ export async function POST(
       return NextResponse.json({ error: "Invalid post ID" }, { status: 400 });
     }
 
-    const post = await postQueries.getById.get(postId) as Post | undefined;
+    const post = (await postQueries.getById.get(postId)) as Post | undefined;
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
     // Get the video info
-    const video = await videoQueries.getById.get(post.video_id) as Video | undefined;
+    const video = (await videoQueries.getById.get(post.video_id)) as
+      | Video
+      | undefined;
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
@@ -46,16 +48,15 @@ export async function POST(
     await postQueries.publish.run(postId);
 
     // Get updated post with published_at timestamp
-    const publishedPost = await postQueries.getById.get(postId) as Post;
+    const publishedPost = (await postQueries.getById.get(postId)) as Post;
 
     // Broadcast Create activity to followers
-    const user = await userQueries.get.get() as User | undefined;
-    const followers = await followerQueries.getAll.all() as Follower[];
+    const user = (await userQueries.get.get()) as User | undefined;
+    const followers = (await followerQueries.getAll.all()) as Follower[];
 
     if (user && followers.length > 0) {
       try {
         // Convert published_at to Temporal.Instant
-        // @ts-ignore - Temporal polyfill version mismatch
         const publishedInstant: Temporal.Instant | null =
           publishedPost.published_at
             ? Temporal.Instant.from(
@@ -82,7 +83,7 @@ export async function POST(
           id: new URL(publishedPost.ap_id),
           url: new URL(publishedPost.ap_url),
           content: publishedPost.content,
-          // @ts-ignore - Temporal polyfill version mismatch
+          // @ts-expect-error - Temporal polyfill version mismatch
           published: publishedInstant,
           attachments: attachments.length > 0 ? attachments : undefined,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
@@ -95,7 +96,7 @@ export async function POST(
             `https://${process.env.SERVER_DOMAIN}/users/${user.username}`,
           ),
           object: note,
-          // @ts-ignore - Temporal polyfill version mismatch
+          // @ts-expect-error - Temporal polyfill version mismatch
           published: publishedInstant,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
         });

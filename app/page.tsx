@@ -1,12 +1,19 @@
 import { postQueries, userQueries, type User } from "@/util/databaseD1";
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import Image from "next/image";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 export default async function Home() {
   const publishedPosts = await postQueries.getPublished.all();
-  const user = await userQueries.get.get() as User | undefined;
+  const user = (await userQueries.get.get()) as User | undefined;
 
   return (
     <div className="min-h-screen">
@@ -25,7 +32,9 @@ export default async function Home() {
         {publishedPosts.length === 0 ? (
           <Card className="text-center py-16">
             <CardContent className="pt-6">
-              <p className="text-xl text-muted-foreground">No videos yet. Check back soon!</p>
+              <p className="text-xl text-muted-foreground">
+                No videos yet. Check back soon!
+              </p>
             </CardContent>
           </Card>
         ) : (
@@ -33,14 +42,19 @@ export default async function Home() {
             {publishedPosts.map((row) => {
               const data = row as Record<string, string | number | null>;
               return (
-                <Card key={data.id as number} className="overflow-hidden hover:shadow-lg hover:shadow-primary/20 hover:border-primary/50 transition-all group">
+                <Card
+                  key={data.id as number}
+                  className="overflow-hidden hover:shadow-lg hover:shadow-primary/20 hover:border-primary/50 transition-all group"
+                >
                   <Link href={`/video/${data.video_id}`}>
                     {data.thumbnail_url && (
                       <div className="aspect-video overflow-hidden bg-secondary">
-                        <img
+                        <Image
                           src={data.thumbnail_url as string}
                           alt={data.title as string}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          width={160}
+                          height={96}
                         />
                       </div>
                     )}
@@ -57,7 +71,9 @@ export default async function Home() {
                     {data.published_at && (
                       <CardFooter>
                         <Badge variant="secondary">
-                          {new Date(data.published_at as string).toLocaleDateString()}
+                          {new Date(
+                            data.published_at as string,
+                          ).toLocaleDateString()}
                         </Badge>
                       </CardFooter>
                     )}
@@ -71,4 +87,3 @@ export default async function Home() {
     </div>
   );
 }
-

@@ -15,19 +15,118 @@
 
 import { createD1Client, type D1Query } from "./cloudflareD1";
 
-// Re-export types from database.ts
-export type {
-  VideoStatus,
-  Video,
-  Post,
-  User,
-  Follower,
-  Chapter,
-  Subtitle,
-  Reply,
-  OAuthApp,
-  OAuthToken,
-} from "./database";
+export type VideoStatus =
+  | "pending"
+  | "downloading"
+  | "processing"
+  | "ready"
+  | "error";
+
+export interface Video {
+  id: number;
+  youtube_url: string;
+  youtube_id: string;
+  title: string;
+  description: string | null;
+  thumbnail_url: string | null;
+  duration: number | null;
+  uploader: string | null;
+  channel: string | null;
+  channel_id: string | null;
+  channel_url: string | null;
+  channel_avatar_url: string | null;
+  upload_date: string | null;
+  file_path: string | null;
+  file_size: number | null;
+  cloudflare_uid: string | null;
+  cloudflare_playback_hls: string | null;
+  cloudflare_playback_dash: string | null;
+  cloudflare_thumbnail: string | null;
+  status: VideoStatus;
+  download_progress: number | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Post {
+  id: number;
+  video_id: number;
+  content: string;
+  published_at: string | null;
+  ap_id: string;
+  ap_url: string;
+  is_published: boolean;
+  created_at: string;
+}
+
+export interface User {
+  id: number;
+  username: string;
+  display_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  created_at: string;
+}
+
+export interface Follower {
+  id: number;
+  actor_id: string;
+  inbox_url: string;
+  shared_inbox_url: string | null;
+  followed_at: string;
+}
+
+export interface Chapter {
+  id: number;
+  video_id: number;
+  title: string;
+  start_time: number;
+  end_time: number;
+  created_at: string;
+}
+
+export interface Subtitle {
+  id: number;
+  video_id: number;
+  language: string;
+  language_name: string;
+  file_path: string;
+  is_auto_generated: boolean;
+  created_at: string;
+}
+
+export interface Reply {
+  id: number;
+  post_id: number;
+  ap_id: string;
+  actor_id: string;
+  actor_username: string;
+  actor_display_name: string;
+  actor_avatar_url: string | null;
+  actor_url: string;
+  content: string;
+  published_at: string;
+  created_at: string;
+}
+
+export interface OAuthApp {
+  id: number;
+  instance_url: string;
+  client_id: string;
+  client_secret: string;
+  created_at: string;
+}
+
+export interface OAuthToken {
+  id: number;
+  oauth_app_id: number;
+  access_token: string;
+  username: string;
+  instance_url: string;
+  created_at: string;
+  expires_at: string | null;
+}
 
 /**
  * Helper to create a query executor
