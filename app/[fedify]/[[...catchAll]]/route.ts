@@ -5,11 +5,11 @@ import { webcrypto } from "node:crypto";
 
 // Polyfill Web Crypto API for Node.js
 if (!globalThis.crypto) {
-  // @ts-ignore - Node.js webcrypto to global
+  // @ts-expect-error - Node.js webcrypto to global
   globalThis.crypto = webcrypto;
 }
 if (!globalThis.CryptoKey) {
-  // @ts-ignore - Node.js CryptoKey to global
+  // @ts-expect-error - Node.js CryptoKey to global
   globalThis.CryptoKey = webcrypto.CryptoKey;
 }
 
