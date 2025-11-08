@@ -3,6 +3,28 @@ import { auth } from "@/auth";
 
 export default auth((request) => {
   const pathname = request.nextUrl.pathname;
+  const accept = request.headers.get("accept") || "";
+
+  // Content negotiation for video URLs
+  const videoPathMatch = pathname.match(/^\/(video|watch)\/(\d+)$/);
+  if (videoPathMatch) {
+    const [, currentPath, videoId] = videoPathMatch;
+    const isActivityPubRequest =
+      accept.includes("application/activity+json") ||
+      accept.includes("application/ld+json");
+
+    // If ActivityPub client requests /watch/{id}, redirect to /video/{id}
+    if (currentPath === "watch" && isActivityPubRequest) {
+      const newUrl = new URL(`/video/${videoId}`, request.url);
+      return NextResponse.redirect(newUrl, 307); // Temporary redirect
+    }
+
+    // If browser requests /video/{id}, redirect to /watch/{id}
+    if (currentPath === "video" && !isActivityPubRequest) {
+      const newUrl = new URL(`/watch/${videoId}`, request.url);
+      return NextResponse.redirect(newUrl, 307); // Temporary redirect
+    }
+  }
 
   // Handle /@username URLs by redirecting to /users/username
   if (pathname.startsWith("/@")) {
