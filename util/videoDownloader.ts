@@ -418,6 +418,12 @@ export async function downloadVideo(
       `✅ Video uploaded to Cloudflare Stream: ${cloudflareMetadata.uid}`,
     );
 
+    // Create MP4 download for Mastodon compatibility
+    console.log("📦 Creating MP4 download for federated posts...");
+    const { createMp4Download } = await import("./cloudflareStream");
+    const mp4Url = await createMp4Download(cloudflareMetadata.uid);
+    console.log(`✅ MP4 download available at: ${mp4Url}`);
+
     // Process and upload subtitle files to Cloudflare Stream
     await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
 
@@ -429,6 +435,9 @@ export async function downloadVideo(
       cloudflareMetadata.thumbnail,
       videoId,
     );
+
+    // Update database with MP4 URL
+    await videoQueries.updateMp4Url.run(mp4Url, videoId);
 
     // Clean up temporary file
     if (fs.existsSync(outputPath)) {

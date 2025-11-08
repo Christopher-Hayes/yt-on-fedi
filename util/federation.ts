@@ -148,33 +148,36 @@ if (!globalForFederation.federationInitialized) {
     // Prepare attachments array
     const attachments: Document[] = [];
 
-    // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
-    const videoUrl = post.cloudflare_playback_hls || post.file_path;
-    const videoType = post.cloudflare_playback_hls
-      ? "application/x-mpegurl"
-      : "video/mp4";
+    // Use MP4 URL for Mastodon compatibility
+    // Mastodon can only play MP4 videos, not HLS streams
+    // Fallback to local file path for legacy videos
+    const videoUrl = post.mp4_url || post.file_path;
 
     if (videoUrl) {
-      // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
-      const finalUrl = post.cloudflare_playback_hls
+      // If it's a Cloudflare MP4 URL, use it directly. Otherwise, construct local URL
+      const finalUrl = post.mp4_url
         ? videoUrl
         : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
 
       attachments.push(
         new Document({
           url: new URL(finalUrl),
-          mediaType: videoType,
+          mediaType: "video/mp4",
           name: post.title,
         }),
       );
     }
+
+    // Add link to web player at the end of the content
+    const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
+    const contentWithLink = `${post.content}\n\nWeb player: ${webPlayerUrl}`;
 
     // Create the Note object for the post
     return new Note({
       id: new URL(post.ap_id),
       url: new URL(post.ap_url),
       attribution: ctx.getActorUri(user.username),
-      content: post.content,
+      content: contentWithLink,
       published: publishedInstant,
       attachments: attachments.length > 0 ? attachments : undefined,
       to: new URL("https://www.w3.org/ns/activitystreams#Public"),
@@ -234,32 +237,35 @@ if (!globalForFederation.federationInitialized) {
         // Prepare attachments array
         const attachments: Document[] = [];
 
-        // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
-        const videoUrl = post.cloudflare_playback_hls || post.file_path;
-        const videoType = post.cloudflare_playback_hls
-          ? "application/x-mpegurl"
-          : "video/mp4";
+        // Use MP4 URL for Mastodon compatibility
+        // Mastodon can only play MP4 videos, not HLS streams
+        // Fallback to local file path for legacy videos
+        const videoUrl = post.mp4_url || post.file_path;
 
         if (videoUrl) {
-          // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
-          const finalUrl = post.cloudflare_playback_hls
+          // If it's a Cloudflare MP4 URL, use it directly. Otherwise, construct local URL
+          const finalUrl = post.mp4_url
             ? videoUrl
             : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
 
           attachments.push(
             new Document({
               url: new URL(finalUrl),
-              mediaType: videoType,
+              mediaType: "video/mp4",
               name: post.title,
             }),
           );
         }
 
+        // Add link to web player at the end of the content
+        const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
+        const contentWithLink = `${post.content}\n\nWeb player: ${webPlayerUrl}`;
+
         // Create the Note object for the post
         const note = new Note({
           id: new URL(post.ap_id),
           url: new URL(post.ap_url),
-          content: post.content,
+          content: contentWithLink,
           published: publishedInstant,
           attachments: attachments.length > 0 ? attachments : undefined,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),

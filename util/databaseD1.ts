@@ -42,6 +42,7 @@ export interface Video {
   cloudflare_playback_hls: string | null;
   cloudflare_playback_dash: string | null;
   cloudflare_thumbnail: string | null;
+  mp4_url: string | null;
   status: VideoStatus;
   download_progress: number | null;
   error_message: string | null;
@@ -404,6 +405,12 @@ export const videoQueries = {
   updateCloudflareInfo: createQueryExecutor(`
     UPDATE videos 
     SET cloudflare_uid = ?, cloudflare_playback_hls = ?, cloudflare_playback_dash = ?, cloudflare_thumbnail = ?, status = 'ready', download_progress = 100, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
+  updateMp4Url: createQueryExecutor(`
+    UPDATE videos 
+    SET mp4_url = ?, updated_at = datetime('now')
     WHERE id = ?
   `),
 

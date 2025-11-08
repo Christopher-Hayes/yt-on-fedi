@@ -433,6 +433,55 @@ export async function deleteCaption(
 }
 
 /**
+ * Create an MP4 download for a video
+ *
+ * This creates a default MP4 download that can be used for Mastodon compatibility.
+ * The MP4 URL will be available at:
+ * https://customer-{subdomain}.cloudflarestream.com/{uid}/downloads/default.mp4
+ *
+ * @param uid - Cloudflare Stream video UID
+ * @returns MP4 download URL
+ */
+export async function createMp4Download(uid: string): Promise<string> {
+  const client = getCloudflareClient();
+  const accountId = getAccountId();
+
+  try {
+    // Create default download (MP4 format)
+    await client.stream.downloads.create(uid, {
+      account_id: accountId,
+      body: {},
+    });
+
+    // Get the video metadata to extract the subdomain
+    const video = await client.stream.get(uid, {
+      account_id: accountId,
+    });
+
+    // Extract subdomain from HLS URL (e.g., customer-hrn0pvgcql3sn5ug.cloudflarestream.com)
+    const hlsUrl = video.playback?.hls || "";
+    const subdomainMatch = hlsUrl.match(
+      /https:\/\/(customer-[a-z0-9]+\.cloudflarestream\.com)/,
+    );
+
+    if (!subdomainMatch?.[1]) {
+      throw new Error(
+        "Failed to extract Cloudflare Stream subdomain from HLS URL",
+      );
+    }
+
+    const subdomain = subdomainMatch[1];
+    const mp4Url = `https://${subdomain}/${uid}/downloads/default.mp4`;
+
+    console.log(`✅ MP4 download created: ${mp4Url}`);
+    return mp4Url;
+  } catch (error) {
+    console.error("Failed to create MP4 download:", error);
+    throw new Error(`Failed to create MP4 download: ${error}`);
+  }
+}
+
+/**
  * Upload a video file to Cloudflare Stream (complete workflow)
  *
  * This combines TUS upload and waitForVideoReady into a single convenient function.
