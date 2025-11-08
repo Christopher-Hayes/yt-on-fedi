@@ -1,6 +1,17 @@
 import { Federation } from "@fedify/fedify";
 import { federation } from "@/util/federation";
 import { getXForwardedRequest } from "x-forwarded-fetch";
+import { webcrypto } from "node:crypto";
+
+// Polyfill Web Crypto API for Node.js
+if (!globalThis.crypto) {
+  // @ts-ignore - Node.js webcrypto to global
+  globalThis.crypto = webcrypto;
+}
+if (!globalThis.CryptoKey) {
+  // @ts-ignore - Node.js CryptoKey to global
+  globalThis.CryptoKey = webcrypto.CryptoKey;
+}
 
 function integrateFederation<TContextData>(
   federation: Federation<TContextData>,

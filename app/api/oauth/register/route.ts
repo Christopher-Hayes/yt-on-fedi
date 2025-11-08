@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     console.log("[OAuth Register] ==> Endpoint hit!");
     const body = await request.json();
     console.log("[OAuth Register] Request body:", body);
-    const { instanceUrl } = body;
+    const { instanceUrl, videoId } = body;
 
     if (!instanceUrl) {
       console.log("[OAuth Register] ERROR: No instanceUrl provided");
@@ -46,7 +46,10 @@ export async function POST(request: Request) {
         "[OAuth Register] Found existing app, client_id:",
         existingApp.client_id,
       );
-      const authUrl = `${normalizedUrl}/oauth/authorize?client_id=${existingApp.client_id}&redirect_uri=${encodeURIComponent(`https://${SERVER_DOMAIN}/api/oauth/callback`)}&response_type=code&scope=read+write:statuses&state=${encodeURIComponent(normalizedUrl)}`;
+      const redirectUri = videoId
+        ? `https://${SERVER_DOMAIN}/api/oauth/callback?video_id=${videoId}`
+        : `https://${SERVER_DOMAIN}/api/oauth/callback`;
+      const authUrl = `${normalizedUrl}/oauth/authorize?client_id=${existingApp.client_id}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=read+write:statuses&state=${encodeURIComponent(normalizedUrl)}`;
       console.log(
         "[OAuth Register] Returning existing app with authUrl:",
         authUrl,
@@ -61,6 +64,8 @@ export async function POST(request: Request) {
     console.log("[OAuth Register] No existing app, registering new one...");
 
     // Register a new app with the Mastodon instance
+    // Note: Mastodon requires a single redirect_uri during registration,
+    // but we can pass video_id as a query param in the actual OAuth flow
     const appData = {
       client_name: `YouTube on Fediverse - ${SERVER_DOMAIN}`,
       redirect_uris: `https://${SERVER_DOMAIN}/api/oauth/callback`,
@@ -98,7 +103,10 @@ export async function POST(request: Request) {
     console.log("[OAuth Register] Credentials stored!");
 
     // Return the authorization URL
-    const authUrl = `${normalizedUrl}/oauth/authorize?client_id=${client_id}&redirect_uri=${encodeURIComponent(`https://${SERVER_DOMAIN}/api/oauth/callback`)}&response_type=code&scope=read+write:statuses&state=${encodeURIComponent(normalizedUrl)}`;
+    const redirectUri = videoId
+      ? `https://${SERVER_DOMAIN}/api/oauth/callback?video_id=${videoId}`
+      : `https://${SERVER_DOMAIN}/api/oauth/callback`;
+    const authUrl = `${normalizedUrl}/oauth/authorize?client_id=${client_id}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=read+write:statuses&state=${encodeURIComponent(normalizedUrl)}`;
     console.log("[OAuth Register] Returning authUrl:", authUrl);
 
     return NextResponse.json({

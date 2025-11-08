@@ -19,10 +19,12 @@ export async function GET(request: Request) {
 
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state"); // state should contain the instance URL
+    const videoId = url.searchParams.get("video_id"); // video ID to redirect back to
 
     console.log("[OAuth Callback] Received params:", {
       code: code?.substring(0, 10) + "...",
       state,
+      videoId,
     });
 
     if (!code) {
@@ -74,6 +76,12 @@ export async function GET(request: Request) {
 
     // Exchange the authorization code for an access token
     console.log("[OAuth Callback] Exchanging code for access token...");
+
+    // Build the redirect_uri to match what was used in the authorization request
+    const redirectUri = videoId
+      ? `https://${SERVER_DOMAIN}/api/oauth/callback?video_id=${videoId}`
+      : `https://${SERVER_DOMAIN}/api/oauth/callback`;
+
     const tokenResponse = await fetch(`${normalizedState}/oauth/token`, {
       method: "POST",
       headers: {
@@ -82,7 +90,7 @@ export async function GET(request: Request) {
       body: JSON.stringify({
         client_id: app.client_id,
         client_secret: app.client_secret,
-        redirect_uri: `https://${SERVER_DOMAIN}/api/oauth/callback`,
+        redirect_uri: redirectUri,
         grant_type: "authorization_code",
         code,
         scope: "read:accounts write:statuses",
@@ -137,9 +145,8 @@ export async function GET(request: Request) {
     );
 
     // Store the token in a cookie and redirect to the video page
-    const videoId = url.searchParams.get("video_id");
     const redirectUrl = videoId
-      ? `https://${SERVER_DOMAIN}/video/${videoId}?oauth_success=true`
+      ? `https://${SERVER_DOMAIN}/watch/${videoId}?oauth_success=true`
       : `https://${SERVER_DOMAIN}?oauth_success=true`;
 
     console.log("[OAuth Callback] Creating redirect response to:", redirectUrl);

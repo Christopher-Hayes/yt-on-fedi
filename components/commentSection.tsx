@@ -122,7 +122,10 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       const response = await fetch("/api/oauth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instanceUrl: instanceUrl.trim() }),
+        body: JSON.stringify({
+          instanceUrl: instanceUrl.trim(),
+          videoId: videoId.toString(),
+        }),
       });
 
       if (!response.ok) {
