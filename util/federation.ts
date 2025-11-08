@@ -324,7 +324,9 @@ if (!globalForFederation.federationInitialized) {
       }
 
       // Get the follower's actor information with documentLoader
-      const followerActor = await follow.getActor({ documentLoader: ctx.documentLoader });
+      const followerActor = await follow.getActor({
+        documentLoader: ctx.documentLoader,
+      });
       if (!followerActor) {
         console.error("Could not retrieve follower actor");
         return;
@@ -368,7 +370,9 @@ if (!globalForFederation.federationInitialized) {
       // Handle Create activities (replies/comments)
       try {
         // Pass documentLoader to get the object
-        const object = await create.getObject({ documentLoader: ctx.documentLoader });
+        const object = await create.getObject({
+          documentLoader: ctx.documentLoader,
+        });
 
         // Check if it's a Note (typical for replies)
         if (!(object instanceof Note)) {
@@ -380,7 +384,7 @@ if (!globalForFederation.federationInitialized) {
 
         // Get inReplyTo - Fedify exposes this properly on Note objects
         const inReplyToId = note.replyTargetId;
-        
+
         if (!inReplyToId) {
           console.log("Note is not a reply, skipping");
           return;
@@ -399,7 +403,9 @@ if (!globalForFederation.federationInitialized) {
         }
 
         // Get actor information with documentLoader
-        const actor = await note.getAttribution({ documentLoader: ctx.documentLoader });
+        const actor = await note.getAttribution({
+          documentLoader: ctx.documentLoader,
+        });
         if (!actor || !(actor instanceof Person)) {
           console.error("Could not retrieve actor for reply");
           return;
@@ -415,7 +421,9 @@ if (!globalForFederation.federationInitialized) {
         const actorDisplayName = actor.name?.toString() || actorUsername;
 
         // Get avatar from icon property with documentLoader
-        const iconObj = await actor.getIcon({ documentLoader: ctx.documentLoader });
+        const iconObj = await actor.getIcon({
+          documentLoader: ctx.documentLoader,
+        });
         let actorAvatarUrl: string | null = null;
         if (iconObj) {
           const iconUrl = iconObj.url;
@@ -450,7 +458,7 @@ if (!globalForFederation.federationInitialized) {
         );
 
         console.log(`✅ Stored reply from ${actorUsername} to post ${post.id}`);
-        
+
         // Revalidate the video page to show the new comment
         // We need to import this at the top of the file
         const { revalidatePath } = await import("next/cache");
