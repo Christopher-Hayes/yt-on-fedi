@@ -1,13 +1,12 @@
-import {
-  Federation,
-} from "@fedify/fedify";
-import { federation, } from "@/util/federation";
+import { Federation } from "@fedify/fedify";
+import { federation } from "@/util/federation";
 import { getXForwardedRequest } from "x-forwarded-fetch";
-import { NextRequest } from "next/server";
 
 function integrateFederation<TContextData>(
   federation: Federation<TContextData>,
-  contextDataFactory: (request: Request) => TContextData | Promise<TContextData>
+  contextDataFactory: (
+    request: Request,
+  ) => TContextData | Promise<TContextData>,
 ) {
   return async (request: Request) => {
     const forwardedRequest = await getXForwardedRequest(request);
