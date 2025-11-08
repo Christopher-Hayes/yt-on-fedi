@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { videoQueries, postQueries, type Video, type Post } from "@/util/databaseD1";
+import {
+  videoQueries,
+  postQueries,
+  type Video,
+  type Post,
+} from "@/util/databaseD1";
 import type { Metadata } from "next";
 import VideoPlayer from "./VideoPlayer";
 import CollapsibleDescription from "@/components/collapsibleDescription";
@@ -18,8 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Video Not Found" };
   }
 
-  const video = await videoQueries.getById.get(videoId) as Video | undefined;
-  const post = video ? (await postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
+  const post = video
+    ? ((await postQueries.getByVideoId.get(videoId)) as Post | undefined)
+    : undefined;
 
   if (!video || !post || !post.is_published) {
     return { title: "Video Not Found" };
@@ -54,8 +61,10 @@ export default async function VideoPage({ params }: Props) {
     notFound();
   }
 
-  const video = await videoQueries.getById.get(videoId) as Video | undefined;
-  const post = video ? (await postQueries.getByVideoId.get(videoId) as Post | undefined) : undefined;
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
+  const post = video
+    ? ((await postQueries.getByVideoId.get(videoId)) as Post | undefined)
+    : undefined;
 
   if (!video || !post || !post.is_published || video.status !== "ready") {
     notFound();
@@ -69,17 +78,17 @@ export default async function VideoPage({ params }: Props) {
       const year = dateStr.substring(0, 4);
       const month = dateStr.substring(4, 6);
       const day = dateStr.substring(6, 8);
-      return new Date(`${year}-${month}-${day}`).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
+      return new Date(`${year}-${month}-${day}`).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
       });
     }
     // Fallback to standard date parsing
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
+    return new Date(dateStr).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     });
   };
 
@@ -102,11 +111,12 @@ export default async function VideoPage({ params }: Props) {
           hsl(0deg 100% 3%) 99%,
           hsl(0deg 100% 3%) 100%,
           hsl(0deg 100% 4%) 100%
-      )`}}
+      )`,
+      }}
     >
       {/* Video player with padding from top */}
-      <div className="w-full pt-4 md:pt-[5vh]">
-        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mb-4 xl:mb-[2vh] mx-auto px-4 md:px-8">
+      <div className="w-full pt-12 lg:pt-4 md:pt-[5vh]">
+        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mb-4 xl:mb-[2vh] mx-auto lg:px-4 md:px-8">
           <VideoPlayer
             videoId={videoId}
             cloudflarePlaybackHls={video.cloudflare_playback_hls}
@@ -120,7 +130,9 @@ export default async function VideoPage({ params }: Props) {
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-8">
         {/* Title and Date row */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
-          <h1 className="text-2xl md:text-3xl font-bold flex-1">{video.title}</h1>
+          <h1 className="text-2xl md:text-3xl font-bold flex-1">
+            {video.title}
+          </h1>
         </div>
 
         {/* YouTube Uploader/Channel Info */}
@@ -132,7 +144,7 @@ export default async function VideoPage({ params }: Props) {
           />
           <div>
             <div className="font-semibold text-base">
-              {video.uploader || video.channel || 'YouTube Channel'}
+              {video.uploader || video.channel || "YouTube Channel"}
             </div>
             <div className="text-sm text-muted-foreground">YouTube Creator</div>
           </div>

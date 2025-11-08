@@ -254,18 +254,34 @@ h3 .inline-emoji {
 /* Video player caption styling */
 .vds-captions {
   text-align: center;
-  font-size: 2rem;
-  line-height: 1.4;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Larger captions on desktop */
+@media (min-width: 768px) {
+  .vds-captions {
+    font-size: 2rem;
+    line-height: 1.4;
+  }
 }
 
 .vds-captions [data-part="cue"] {
   display: inline;
   background-color: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(10px);
-  padding: 0.4rem 1rem 0.5rem;
-  border-radius: 0.5rem;
+  padding: 0.2rem 0.75rem 0.25rem;
+  border-radius: 0.375rem;
   line-height: 1.85;
   color: white;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* Larger padding on desktop */
+@media (min-width: 768px) {
+  .vds-captions [data-part="cue"] {
+    padding: 0.4rem 1rem 0.5rem;
+    border-radius: 0.5rem;
+  }
 }

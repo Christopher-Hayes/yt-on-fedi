@@ -113,7 +113,7 @@ export default function VideoPlayer({
   };
 
   return (
-    <div className="relative w-full max-h-[70vh]">
+    <div className="relative w-full max-h-[70vh] pt-4 md:pt-0">
       {/* Custom Pre-Play Overlay */}
       {!hasInteracted && (
         <div
@@ -207,7 +207,7 @@ export default function VideoPlayer({
           }}
           playsInline
           aspectRatio="16/9"
-          className={`w-full max-h-[70vh] rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
+          className={`w-full max-h-[70vh] rounded-none md:rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
             isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
           }`}
           autoPlay={hasInteracted}
@@ -238,7 +238,7 @@ export default function VideoPlayer({
             )}
           </MediaProvider>
 
-          <Captions className="vds-captions w-4/6 absolute bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-36 aria-hidden:hidden" />
+          <Captions className="vds-captions w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg" />
 
           <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
             <Gesture
@@ -246,8 +246,8 @@ export default function VideoPlayer({
               event="pointerup"
               action="toggle:paused"
             />
-            <Controls.Group className="flex w-full items-center px-4 pb-2">
-              <TimeSlider.Root className="group relative mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
+            <Controls.Group className="flex w-full items-center px-2 md:px-4 pb-2">
+              <TimeSlider.Root className="group relative mx-1 md:mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
                 {chapters.length > 0 ? (
                   <TimeSlider.Chapters className="relative flex h-1 w-full items-center rounded-sm">
                     {(cues, forwardRef) =>
@@ -280,7 +280,7 @@ export default function VideoPlayer({
                 <TimeSlider.Thumb className="absolute left-[var(--slider-fill)] top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-white opacity-0 ring-4 ring-white/50 transition-opacity group-hover:opacity-100" />
               </TimeSlider.Root>
             </Controls.Group>
-            <Controls.Group className="w-full flex items-center gap-1 px-4 pb-4">
+            <Controls.Group className="w-full flex items-center gap-0.5 md:gap-1 px-2 md:px-4 pb-3 md:pb-4">
               <button
                 onClick={() => {
                   const video = playerRef.current?.querySelector("video");
@@ -288,12 +288,12 @@ export default function VideoPlayer({
                     video.currentTime = Math.max(0, video.currentTime - 10);
                   }
                 }}
-                className="ml-2 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10"
+                className="ml-1 md:ml-2 flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10"
                 aria-label="Skip backward 10 seconds"
               >
-                <SeekBackward10Icon />
+                <SeekBackward10Icon className="h-7 w-7 md:h-8 md:w-8" />
               </button>
-              <PlayButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+              <PlayButton className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
                 <PlayButtonIcon />
               </PlayButton>
               <button
@@ -306,15 +306,15 @@ export default function VideoPlayer({
                     );
                   }
                 }}
-                className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10"
+                className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10"
                 aria-label="Skip forward 30 seconds"
               >
-                <SeekForward30Icon />
+                <SeekForward30Icon className="h-7 w-7 md:h-8 md:w-8" />
               </button>
-              <MuteButton className="ml-4 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                <VolumeButtonIcon className="h-8 w-8" />
+              <MuteButton className="ml-2 md:ml-4 flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
+                <VolumeButtonIcon className="h-7 w-7 md:h-8 md:w-8" />
               </MuteButton>
-              <VolumeSlider.Root className="group relative mx-2 inline-flex h-10 w-24 cursor-pointer touch-none select-none items-center outline-none">
+              <VolumeSlider.Root className="group relative mx-1 md:mx-2 inline-flex h-10 w-16 md:w-24 cursor-pointer touch-none select-none items-center outline-none">
                 <VolumeSlider.Track className="relative h-1 w-full rounded-sm bg-white/30">
                   <VolumeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-white" />
                 </VolumeSlider.Track>
@@ -322,7 +322,7 @@ export default function VideoPlayer({
               </VolumeSlider.Root>
               <button
                 onClick={() => setShowTimeRemaining(!showTimeRemaining)}
-                className="ml-4 flex items-center gap-1 text-sm text-white hover:bg-white/10 px-2 py-1 rounded-md transition-colors"
+                className="ml-2 md:ml-4 flex items-center gap-0.5 md:gap-1 text-xs md:text-sm text-white hover:bg-white/10 px-1.5 md:px-2 py-1 rounded-md transition-colors"
                 aria-label={
                   showTimeRemaining
                     ? "Show elapsed time"
@@ -332,23 +332,25 @@ export default function VideoPlayer({
                 {showTimeRemaining ? (
                   <>
                     <TimeRemaining />
-                    <span className="text-white/70 ml-1">left</span>
+                    <span className="text-white/70 ml-0.5 md:ml-1 hidden sm:inline">
+                      left
+                    </span>
                   </>
                 ) : (
                   <>
                     <Time type="current" />
-                    <span className="px-1 text-white/70">/</span>
+                    <span className="px-0.5 md:px-1 text-white/70">/</span>
                     <Time type="duration" />
                   </>
                 )}
               </button>
               <div className="flex-1" />
               {subtitles.length > 0 && (
-                <CaptionButton className="flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
-                  <CaptionButtonIcon className="h-8 w-8" />
+                <CaptionButton className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
+                  <CaptionButtonIcon className="h-7 w-7 md:h-8 md:w-8" />
                 </CaptionButton>
               )}
-              <FullscreenButton className="mr-2 ml-1 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10">
+              <FullscreenButton className="mr-1 md:mr-2 ml-0.5 md:ml-1 flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
                 <FullscreenButtonIcon />
               </FullscreenButton>
             </Controls.Group>
@@ -361,7 +363,11 @@ export default function VideoPlayer({
 
 function PlayButtonIcon() {
   const isPaused = useMediaState("paused");
-  return isPaused ? <PlayIcon /> : <PauseIcon />;
+  return isPaused ? (
+    <PlayIcon className="h-7 w-7 md:h-8 md:w-8" />
+  ) : (
+    <PauseIcon className="h-7 w-7 md:h-8 md:w-8" />
+  );
 }
 
 function VolumeButtonIcon({ className }: { className?: string }) {
@@ -379,7 +385,11 @@ function VolumeButtonIcon({ className }: { className?: string }) {
 
 function FullscreenButtonIcon() {
   const isFullscreen = useMediaState("fullscreen");
-  return isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />;
+  return isFullscreen ? (
+    <FullscreenExitIcon className="h-7 w-7 md:h-8 md:w-8" />
+  ) : (
+    <FullscreenIcon className="h-7 w-7 md:h-8 md:w-8" />
+  );
 }
 
 function CaptionButtonIcon(props: { className?: string }) {
