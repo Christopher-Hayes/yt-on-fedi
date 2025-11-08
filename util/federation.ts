@@ -170,7 +170,7 @@ if (!globalForFederation.federationInitialized) {
 
     // Add link to web player at the end of the content
     const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
-    const contentWithLink = `${post.content}\n\nWeb player: ${webPlayerUrl}`;
+    const contentWithLink = `<p>${post.content}</p><p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
 
     // Create the Note object for the post
     return new Note({
@@ -259,7 +259,7 @@ if (!globalForFederation.federationInitialized) {
 
         // Add link to web player at the end of the content
         const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
-        const contentWithLink = `${post.content}\n\nWeb player: ${webPlayerUrl}`;
+        const contentWithLink = `<p>${post.content}</p><p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
 
         // Create the Note object for the post
         const note = new Note({
