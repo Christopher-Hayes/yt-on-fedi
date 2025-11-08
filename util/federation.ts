@@ -118,6 +118,108 @@ federation
     return [{ privateKey, publicKey }];
   });
 
+// Helper function to build a Note object for a post
+async function buildNoteForPost(
+  ctx: Context<void>,
+  post: Post & DbVideo,
+  user: User,
+): Promise<Note> {
+  // Convert published_at string to Temporal.Instant
+  // @ts-ignore - Temporal polyfill version mismatch
+  const publishedInstant: Temporal.Instant | null = post.published_at
+    ? Temporal.Instant.from(new Date(post.published_at).toISOString())
+    : null;
+
+  // Prepare attachments array
+  const attachments: FedifyVideo[] = [];
+
+  // Prefer Cloudflare Stream HLS URL, fallback to local file path for legacy videos
+  const videoUrl = post.cloudflare_playback_hls || post.file_path;
+  const videoType = post.cloudflare_playback_hls
+    ? "application/x-mpegurl"
+    : "video/mp4";
+
+  if (videoUrl) {
+    // If it's a Cloudflare URL, use it directly. Otherwise, construct local URL
+    const finalUrl = post.cloudflare_playback_hls
+      ? videoUrl
+      : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
+
+    attachments.push(
+      new FedifyVideo({
+        url: new URL(finalUrl),
+        mediaType: videoType,
+        name: post.title,
+      }),
+    );
+  }
+
+  // Create the Note object for the post
+  return new Note({
+    id: new URL(post.ap_id),
+    url: new URL(post.ap_url),
+    attributedTo: ctx.getActorUri(user.username),
+    content: post.content,
+    // @ts-ignore - Temporal polyfill version mismatch
+    published: publishedInstant,
+    attachments: attachments.length > 0 ? attachments : undefined,
+    to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+    cc: ctx.getFollowersUri(user.username),
+    // Add replies collection so other servers know where to send replies
+    replies: new Collection({
+      id: new URL(`${post.ap_id}/replies`),
+      totalItems: 0, // We'll update this when we have actual replies
+    }),
+  });
+}
+
+// Object dispatcher to serve individual posts at /posts/{id}
+// This is the canonical ActivityPub object URL
+federation.setObjectDispatcher(Note, "/posts/{id}", async (ctx, values) => {
+  const postId = Number(values.id);
+  if (Number.isNaN(postId)) {
+    return null;
+  }
+
+  const post = (await postQueries.getById.get(postId)) as
+    | (Post & DbVideo)
+    | undefined;
+  if (!post || !post.is_published) {
+    return null;
+  }
+
+  const user = (await userQueries.get.get()) as User | undefined;
+  if (!user) {
+    return null;
+  }
+
+  return buildNoteForPost(ctx, post, user);
+});
+
+// Object dispatcher to serve posts at /video/{id} for content negotiation
+// When users paste a video URL into Mastodon search, this makes it discoverable
+federation.setObjectDispatcher(Note, "/video/{id}", async (ctx, values) => {
+  const videoId = Number(values.id);
+  if (Number.isNaN(videoId)) {
+    return null;
+  }
+
+  // Get post by video_id instead of post id
+  const post = (await postQueries.getByVideoId.get(videoId)) as
+    | (Post & DbVideo)
+    | undefined;
+  if (!post || !post.is_published) {
+    return null;
+  }
+
+  const user = (await userQueries.get.get()) as User | undefined;
+  if (!user) {
+    return null;
+  }
+
+  return buildNoteForPost(ctx, post, user);
+});
+
 // Outbox dispatcher to serve published posts
 federation.setOutboxDispatcher(
   "/users/{identifier}/outbox",

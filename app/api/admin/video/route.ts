@@ -90,8 +90,10 @@ export async function POST(request: NextRequest) {
 
     // Create associated post
     const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
-    const apId = `https://${serverDomain}/video/${videoId}`;
-    const apUrl = apId;
+    // ap_id is the ActivityPub object ID (for federation)
+    // ap_url is the human-readable URL (for web browsers)
+    const apId = `https://${serverDomain}/posts/${videoId}`;
+    const apUrl = `https://${serverDomain}/video/${videoId}`;
 
     await postQueries.create.run(
       videoId,

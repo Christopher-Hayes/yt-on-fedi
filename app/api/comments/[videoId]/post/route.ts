@@ -79,11 +79,12 @@ export async function POST(
 
     // First, we need to resolve the ActivityPub URI to a Mastodon status ID
     // Use Mastodon's search API to find the post on the user's instance
+    // We search for the ap_id (ActivityPub object ID) which is what federates
     let mastodonStatusId: string | null = null;
 
     const searchResponse = await fetch(
       `${instanceUrl}/api/v2/search?${new URLSearchParams({
-        q: post.ap_url, // Use ap_url which should be the public URL
+        q: post.ap_id, // Use ap_id (ActivityPub ID) for federation
         type: "statuses",
         resolve: "true",
         limit: "1",
@@ -114,7 +115,7 @@ export async function POST(
     } = {
       status: mastodonStatusId
         ? content
-        : `${content}\n\n(Replying to: ${post.ap_url})`,
+        : `${content}\n\nReplying to: ${post.ap_url}`,
       visibility: "public",
     };
 
