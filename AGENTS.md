@@ -114,6 +114,43 @@
 - `pnpm migrate-avatars-to-r2` - Migrate avatars to Cloudflare R2
 - `pnpm migrate-captions-to-stream` - Migrate subtitles to Cloudflare Stream
 
+## Deployment
+
+The project includes configurations for multiple deployment methods:
+
+### Nixpacks (Coolify/Railway) - Recommended
+- **Config File**: `nixpacks.toml`
+- **Auto-detected** by Coolify and Railway
+- Installs Node 20, pnpm, yt-dlp, ffmpeg automatically
+- See `COOLIFY.md` for step-by-step guide
+
+### Docker
+- **Dockerfile**: Multi-stage build with standalone output
+- **docker-compose.yml**: Ready-to-use compose configuration
+- Optimized for production with minimal image size
+- See `DEPLOYMENT.md` for full documentation
+
+### Key Deployment Features
+- ✅ **Standalone output** - Minimal Next.js bundle (~150MB vs ~500MB)
+- ✅ **System dependencies** - yt-dlp, ffmpeg, python3 pre-installed
+- ✅ **Persistent volumes** - Database, temp files, subtitles
+- ✅ **Health checks** - Ready for container orchestration
+- ✅ **Security hardened** - Non-root user (UID 1001), minimal permissions
+
+**Quick Start**:
+```bash
+# Option 1: Docker Compose
+docker-compose up -d
+
+# Option 2: Coolify
+# Just connect your Git repo and deploy!
+```
+
+**Documentation**:
+- `COOLIFY.md` - Coolify deployment guide with troubleshooting
+- `DEPLOYMENT.md` - Comprehensive deployment documentation
+- `.env.example` - Environment variable reference
+
 ## Environment Variables
 
 ### Required

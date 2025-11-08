@@ -1,0 +1,29 @@
+# Nixpacks configuration for Next.js SSR with yt-dlp
+# Node.js 20+ required for this project
+
+[phases.setup]
+# Use Node 20 and install system dependencies
+nixPkgs = ['nodejs_20', 'corepack']
+# Install yt-dlp and build tools for native dependencies (bcrypt)
+aptPkgs = ['yt-dlp', 'python3', 'build-essential', 'ffmpeg']
+
+[phases.install]
+# Enable pnpm via corepack and install dependencies
+cmds = [
+  'corepack enable pnpm',
+  'pnpm install --frozen-lockfile'
+]
+
+[phases.build]
+# Build Next.js application with standalone output
+cmds = ['pnpm run build']
+
+[start]
+# Start the production server
+cmd = 'pnpm run start'
+
+[variables]
+# Disable Next.js telemetry
+NEXT_TELEMETRY_DISABLED = '1'
+# Set Node environment to production
+NODE_ENV = 'production'

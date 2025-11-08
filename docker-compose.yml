@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yt-on-fedi
+    ports:
+      - "3000:3000"
+    volumes:
+      # Persistent data storage
+      - ./data:/app/data
+      # Temporary video downloads (can be ephemeral)
+      - ./temp:/app/temp
+      # Subtitle files (persistent if not using Cloudflare Stream)
+      - ./public/subtitles:/app/public/subtitles
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - yt-on-fedi
+
+networks:
+  yt-on-fedi:
+    driver: bridge
