@@ -5,7 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Loader2, MessageSquare } from "lucide-react";
 
 interface Reply {
@@ -64,7 +71,9 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
     // Check if user just completed OAuth
     const params = new URLSearchParams(window.location.search);
     if (params.get("oauth_success")) {
-      console.log("[CommentSection] Found oauth_success in URL, setting authenticated=true");
+      console.log(
+        "[CommentSection] Found oauth_success in URL, setting authenticated=true",
+      );
       setIsAuthenticated(true);
       // Clean up URL
       window.history.replaceState({}, "", window.location.pathname);
@@ -75,15 +84,25 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
     try {
       console.log("[CommentSection] Checking /api/oauth/status...");
       const response = await fetch("/api/oauth/status");
-      console.log("[CommentSection] Status response:", response.status, response.statusText);
+      console.log(
+        "[CommentSection] Status response:",
+        response.status,
+        response.statusText,
+      );
 
       if (response.ok) {
         const data = await response.json();
         console.log("[CommentSection] Auth status data:", data);
         setIsAuthenticated(data.authenticated);
-        console.log("[CommentSection] Set isAuthenticated to:", data.authenticated);
+        console.log(
+          "[CommentSection] Set isAuthenticated to:",
+          data.authenticated,
+        );
       } else {
-        console.log("[CommentSection] Status check failed with status:", response.status);
+        console.log(
+          "[CommentSection] Status check failed with status:",
+          response.status,
+        );
       }
     } catch (error) {
       console.error("[CommentSection] Failed to check auth status:", error);
@@ -119,7 +138,11 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       console.log("[CommentSection] Redirecting to:", data.authUrl);
       window.location.href = data.authUrl;
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to connect to Mastodon");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Failed to connect to Mastodon",
+      );
       setPosting(false);
     }
   };
@@ -149,7 +172,9 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       setCommentText("");
       setTimeout(() => loadComments(), 2000); // Reload after 2 seconds to allow federation
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to post comment");
+      setError(
+        error instanceof Error ? error.message : "Failed to post comment",
+      );
     } finally {
       setPosting(false);
     }
@@ -202,7 +227,10 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
           {!isAuthenticated && showLoginForm && (
             <div className="space-y-4">
               <div>
-                <label htmlFor="instance" className="block text-sm font-medium mb-2">
+                <label
+                  htmlFor="instance"
+                  className="block text-sm font-medium mb-2"
+                >
                   Your Mastodon instance
                 </label>
                 <Input
@@ -214,15 +242,23 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
                   onKeyDown={(e) => e.key === "Enter" && handleMastodonLogin()}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Enter the domain of your Mastodon instance (e.g., mastodon.social, fosstodon.org)
+                  Enter the domain of your Mastodon instance (e.g.,
+                  mastodon.social, fosstodon.org)
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button onClick={handleMastodonLogin} disabled={posting} className="flex-1">
+                <Button
+                  onClick={handleMastodonLogin}
+                  disabled={posting}
+                  className="flex-1"
+                >
                   {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Continue
                 </Button>
-                <Button variant="outline" onClick={() => setShowLoginForm(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowLoginForm(false)}
+                >
                   Cancel
                 </Button>
               </div>
@@ -238,7 +274,11 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
                 rows={4}
               />
               <div className="flex gap-2">
-                <Button onClick={handlePostComment} disabled={posting} className="flex-1">
+                <Button
+                  onClick={handlePostComment}
+                  disabled={posting}
+                  className="flex-1"
+                >
                   {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Post Comment
                 </Button>
