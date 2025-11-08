@@ -46,7 +46,7 @@ export default async function Home() {
                   key={data.id as number}
                   className="overflow-hidden hover:shadow-lg hover:shadow-primary/20 hover:border-primary/50 transition-all group"
                 >
-                  <Link href={`/video/${data.video_id}`}>
+                  <Link href={`/watch/${data.video_id}`}>
                     {data.thumbnail_url && (
                       <div className="aspect-video overflow-hidden bg-secondary">
                         <Image

@@ -351,7 +351,7 @@ export default function AdminDashboard() {
                                     </Button>
                                     <Button asChild variant="outline" size="sm">
                                       <a
-                                        href={`/video/${video.id}`}
+                                        href={`/watch/${video.id}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                       >

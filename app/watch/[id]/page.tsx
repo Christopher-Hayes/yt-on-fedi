@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: video.description || post.content,
       images: video.thumbnail_url ? [video.thumbnail_url] : [],
       type: "video.other",
-      url: `https://${serverDomain}/video/${videoId}`,
+      url: `https://${serverDomain}/watch/${videoId}`,
     },
     twitter: {
       card: "player",

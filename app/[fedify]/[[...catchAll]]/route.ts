@@ -3,6 +3,7 @@ import {
 } from "@fedify/fedify";
 import { federation, } from "@/util/federation";
 import { getXForwardedRequest } from "x-forwarded-fetch";
+import { NextRequest } from "next/server";
 
 function integrateFederation<TContextData>(
   federation: Federation<TContextData>,

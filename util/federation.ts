@@ -140,10 +140,10 @@ if (!globalForFederation.federationInitialized) {
     user: User,
   ): Promise<Note> {
     // Convert published_at string to Temporal.Instant
-    // @ts-ignore - Temporal polyfill version mismatch
-    const publishedInstant: Temporal.Instant | null = post.published_at
+    // Use current time if published_at is not set
+    const publishedInstant = post.published_at
       ? Temporal.Instant.from(new Date(post.published_at).toISOString())
-      : null;
+      : Temporal.Now.instant();
 
     // Prepare attachments array
     const attachments: FedifyVideo[] = [];
@@ -175,11 +175,9 @@ if (!globalForFederation.federationInitialized) {
       url: new URL(post.ap_url),
       attributedTo: ctx.getActorUri(user.username),
       content: post.content,
-      // @ts-ignore - Temporal polyfill version mismatch
       published: publishedInstant,
       attachments: attachments.length > 0 ? attachments : undefined,
       to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-      cc: ctx.getFollowersUri(user.username),
       // Add replies collection so other servers know where to send replies
       replies: new Collection({
         id: new URL(`${post.ap_id}/replies`),
@@ -228,10 +226,10 @@ if (!globalForFederation.federationInitialized) {
 
       const items = publishedPosts.map((post) => {
         // Convert published_at string to Temporal.Instant
-        // @ts-ignore - Temporal polyfill version mismatch between dependencies
-        const publishedInstant: Temporal.Instant | null = post.published_at
+        // Use current time if published_at is not set
+        const publishedInstant = post.published_at
           ? Temporal.Instant.from(new Date(post.published_at).toISOString())
-          : null;
+          : Temporal.Now.instant();
 
         // Prepare attachments array
         const attachments: FedifyVideo[] = [];
@@ -262,11 +260,9 @@ if (!globalForFederation.federationInitialized) {
           id: new URL(post.ap_id),
           url: new URL(post.ap_url),
           content: post.content,
-          // @ts-ignore - Temporal polyfill version mismatch
           published: publishedInstant,
           attachments: attachments.length > 0 ? attachments : undefined,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-          cc: ctx.getFollowersUri(identifier),
           // Add replies collection so other servers know where to send replies
           replies: new Collection({
             id: new URL(`${post.ap_id}/replies`),
@@ -279,10 +275,8 @@ if (!globalForFederation.federationInitialized) {
           id: new URL(`${post.ap_id}/activity`),
           actor: ctx.getActorUri(identifier),
           object: note,
-          // @ts-ignore - Temporal polyfill version mismatch
           published: publishedInstant,
           to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-          cc: ctx.getFollowersUri(identifier),
         });
       });
 
