@@ -323,8 +323,8 @@ if (!globalForFederation.federationInitialized) {
         return;
       }
 
-      // Get the follower's actor information
-      const followerActor = await follow.getActor();
+      // Get the follower's actor information with documentLoader
+      const followerActor = await follow.getActor({ documentLoader: ctx.documentLoader });
       if (!followerActor) {
         console.error("Could not retrieve follower actor");
         return;
@@ -367,7 +367,8 @@ if (!globalForFederation.federationInitialized) {
     .on(Create, async (ctx, create) => {
       // Handle Create activities (replies/comments)
       try {
-        const object = await create.getObject();
+        // Pass documentLoader to get the object
+        const object = await create.getObject({ documentLoader: ctx.documentLoader });
 
         // Check if it's a Note (typical for replies)
         if (!(object instanceof Note)) {
@@ -377,34 +378,16 @@ if (!globalForFederation.federationInitialized) {
 
         const note = object;
 
-        // Access the inReplyTo property using the raw object
-        // biome-ignore lint/suspicious/noExplicitAny: Fedify doesn't expose inReplyTo in TypeScript types
-        const noteObj = note as any;
-        const inReplyToValue = noteObj.inReplyTo;
-
-        if (!inReplyToValue) {
+        // Get inReplyTo - Fedify exposes this properly on Note objects
+        const inReplyToId = note.replyTargetId;
+        
+        if (!inReplyToId) {
           console.log("Note is not a reply, skipping");
           return;
         }
 
-        // Extract inReplyTo URL - it can be a URL directly or wrapped in an object
-        let inReplyToUrl: string | undefined;
-        if (typeof inReplyToValue === "string") {
-          inReplyToUrl = inReplyToValue;
-        } else if (inReplyToValue instanceof URL) {
-          inReplyToUrl = inReplyToValue.href;
-        } else if (
-          inReplyToValue &&
-          typeof inReplyToValue === "object" &&
-          "id" in inReplyToValue
-        ) {
-          inReplyToUrl = inReplyToValue.id?.href;
-        }
-
-        if (!inReplyToUrl) {
-          console.log("Could not extract inReplyTo URL");
-          return;
-        }
+        const inReplyToUrl = inReplyToId.href;
+        console.log(`Received reply to: ${inReplyToUrl}`);
 
         // Check if this is a reply to one of our posts
         const post = (await postQueries.getByApId.get(inReplyToUrl)) as
@@ -415,8 +398,8 @@ if (!globalForFederation.federationInitialized) {
           return;
         }
 
-        // Get actor information
-        const actor = await note.getAttribution();
+        // Get actor information with documentLoader
+        const actor = await note.getAttribution({ documentLoader: ctx.documentLoader });
         if (!actor || !(actor instanceof Person)) {
           console.error("Could not retrieve actor for reply");
           return;
@@ -431,8 +414,8 @@ if (!globalForFederation.federationInitialized) {
         const actorUsername = (actor.preferredUsername || "unknown").toString();
         const actorDisplayName = actor.name?.toString() || actorUsername;
 
-        // Get avatar from icon property
-        const iconObj = await actor.getIcon();
+        // Get avatar from icon property with documentLoader
+        const iconObj = await actor.getIcon({ documentLoader: ctx.documentLoader });
         let actorAvatarUrl: string | null = null;
         if (iconObj) {
           const iconUrl = iconObj.url;
@@ -453,7 +436,7 @@ if (!globalForFederation.federationInitialized) {
           return;
         }
 
-        // Store the reply
+        // Store the reply in the database
         await replyQueries.create.run(
           post.id,
           noteId,
@@ -466,7 +449,14 @@ if (!globalForFederation.federationInitialized) {
           published,
         );
 
-        console.log(`Stored reply from ${actorUsername} to post ${post.id}`);
+        console.log(`✅ Stored reply from ${actorUsername} to post ${post.id}`);
+        
+        // Revalidate the video page to show the new comment
+        // We need to import this at the top of the file
+        const { revalidatePath } = await import("next/cache");
+        const videoId = (post as unknown as { video_id: number }).video_id;
+        revalidatePath(`/watch/${videoId}`);
+        console.log(`🔄 Revalidated /watch/${videoId} to show new comment`);
       } catch (error) {
         console.error("Error handling Create activity:", error);
       }

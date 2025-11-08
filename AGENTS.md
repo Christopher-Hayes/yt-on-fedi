@@ -234,7 +234,6 @@ BIO="Sharing videos on the fediverse"
 ## Collaboration Notes
 
 - **Package manager**: Use `pnpm`. Avoid generating `package-lock.json` or `yarn.lock`.
-- **Large artifacts**: Never commit `data/app.db`, anything under `videos/`, or downloaded media.
 - **Tooling**: Run `pnpm lint` before opening a PR that changes TypeScript/TSX files.
 - **Commits**: Prefer imperative messages (e.g., `Add video retry handler`). Group larger work into focused commits.
 - **Docs**: Update this `AGENTS.md` whenever workflows, scripts, or env requirements change.
