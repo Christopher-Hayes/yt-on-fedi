@@ -11,6 +11,8 @@ import {
   MuteButton,
   CaptionButton,
   FullscreenButton,
+  GoogleCastButton,
+  AirPlayButton,
   TimeSlider,
   VolumeSlider,
   Time,
@@ -29,6 +31,8 @@ import {
   ClosedCaptionsIcon,
   ClosedCaptionsOnIcon,
   SeekForward30Icon,
+  ChromecastIcon,
+  AirPlayIcon,
 } from "@vidstack/react/icons";
 import "@vidstack/react/player/styles/base.css";
 import { useEffect, useState, useRef } from "react";
@@ -211,6 +215,11 @@ export default function VideoPlayer({
             isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
           }`}
           autoPlay={hasInteracted}
+          googleCast={{
+            // Use Google's default receiver app ID for testing
+            // Replace with your own receiver app ID for production
+            receiverApplicationId: "CC1AD845",
+          }}
         >
           <MediaProvider>
             <Poster
@@ -241,6 +250,11 @@ export default function VideoPlayer({
           <Captions className="vds-captions w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg" />
 
           <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
+            {/* Top-right Remote Playback buttons */}
+            <Controls.Group className="absolute top-2 right-2 md:top-4 md:right-4 z-20 flex gap-1">
+              <RemotePlaybackButtons />
+            </Controls.Group>
+
             <Gesture
               className="flex-1"
               event="pointerup"
@@ -417,4 +431,29 @@ function TimeRemaining() {
       : `${minutes}:${seconds.toString().padStart(2, "0")}`;
 
   return <>{formatted}</>;
+}
+
+function RemotePlaybackButtons() {
+  const canAirPlay = useMediaState("canAirPlay");
+  const canGoogleCast = useMediaState("canGoogleCast");
+
+  // Don't render anything if neither is available
+  if (!canAirPlay && !canGoogleCast) {
+    return null;
+  }
+
+  return (
+    <>
+      {canAirPlay && (
+        <AirPlayButton className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10 transition-colors">
+          <AirPlayIcon className="h-7 w-7 md:h-8 md:w-8" />
+        </AirPlayButton>
+      )}
+      {canGoogleCast && (
+        <GoogleCastButton className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10 transition-colors">
+          <ChromecastIcon className="h-7 w-7 md:h-8 md:w-8" />
+        </GoogleCastButton>
+      )}
+    </>
+  );
 }
