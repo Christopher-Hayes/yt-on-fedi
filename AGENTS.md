@@ -20,7 +20,6 @@
 - **youtube-dl-exec** - YouTube video downloading via yt-dlp
 - **cloudflare** - Cloudflare Stream API SDK for video hosting and delivery
 - **@vidstack/react** - Advanced video player with HLS/DASH support, subtitles, and chapters
-- **better-sqlite3** - SQLite database for videos, posts, and followers
 - **next-auth** - Authentication system for admin access
 - **bcrypt** - Password hashing for admin security
 - **html-react-parser** - Parse HTML content safely
