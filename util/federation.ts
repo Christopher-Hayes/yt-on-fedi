@@ -26,6 +26,7 @@ import {
   type Post,
   type Video as DbVideo,
 } from "./databaseD1";
+import { sanitizeHtml } from "./sanitize";
 
 const SERVER_DOMAIN = process.env.SERVER_DOMAIN;
 // The instance actor is required for object lookups for some Mastodon servers
@@ -435,7 +436,9 @@ if (!globalForFederation.federationInitialized) {
         }
 
         const noteId = note.id?.href;
-        const content = note.content?.toString() || "";
+        const rawContent = note.content?.toString() || "";
+        // Sanitize HTML content from federated sources to prevent XSS
+        const content = sanitizeHtml(rawContent);
         const published =
           note.published?.toString() || new Date().toISOString();
 
