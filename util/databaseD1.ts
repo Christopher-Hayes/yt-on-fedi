@@ -420,6 +420,12 @@ export const videoQueries = {
     WHERE id = ?
   `),
 
+  updateTitleAndDescription: createQueryExecutor(`
+    UPDATE videos 
+    SET title = ?, description = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
   resetToPending: createQueryExecutor(`
     UPDATE videos 
     SET status = 'pending', error_message = NULL, updated_at = datetime('now')

@@ -325,3 +325,53 @@ export async function unpublishPost(postId: number) {
   revalidatePath("/");
   return { message: "Post unpublished successfully", postId };
 }
+
+/**
+ * Update video title and description
+ */
+export async function updateVideo(
+  videoId: number,
+  title: string,
+  description: string,
+) {
+  await requireAuth();
+
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
+
+  if (!video) {
+    throw new Error("Video not found");
+  }
+
+  if (!title || title.trim() === "") {
+    throw new Error("Title is required");
+  }
+
+  await videoQueries.updateTitleAndDescription.run(
+    title,
+    description || null,
+    videoId,
+  );
+
+  revalidatePath("/admin");
+  revalidatePath(`/watch/${videoId}`);
+  return { message: "Video updated successfully", videoId };
+}
+
+/**
+ * Get a single video with its post
+ */
+export async function getVideo(videoId: number): Promise<VideoWithPost> {
+  await requireAuth();
+
+  const video = (await videoQueries.getById.get(videoId)) as Video | undefined;
+
+  if (!video) {
+    throw new Error("Video not found");
+  }
+
+  const post = (await postQueries.getByVideoId.get(videoId)) as
+    | Post
+    | undefined;
+
+  return { ...video, post };
+}

@@ -7,7 +7,6 @@ import type { Video, Post } from "@/util/databaseD1";
 import {
   getVideos,
   createVideo,
-  deleteVideo,
   retryVideo,
   publishPost,
   unpublishPost,
@@ -27,11 +26,11 @@ import { Badge } from "@/components/ui/badge";
 import {
   Loader2,
   LogOut,
-  Trash2,
   RotateCw,
   Eye,
   Upload,
   CircleOff,
+  Pencil,
 } from "lucide-react";
 
 interface VideoWithPost extends Video {
@@ -113,25 +112,6 @@ export default function AdminDashboard() {
         fetchVideos();
       } catch (err) {
         console.error("Error retrying video:", err);
-      }
-    });
-  }
-
-  async function handleDelete(videoId: number) {
-    if (
-      !confirm(
-        "Are you sure you want to delete this video? This action cannot be undone.",
-      )
-    ) {
-      return;
-    }
-
-    startTransition(async () => {
-      try {
-        await deleteVideo(videoId);
-        fetchVideos();
-      } catch (err) {
-        console.error("Error deleting video:", err);
       }
     });
   }
@@ -250,20 +230,20 @@ export default function AdminDashboard() {
                         />
                       </div>
                     )}
-                    <CardContent className="p-4">
-                      <div className="flex flex-col gap-4">
+                    <CardContent className="p-0">
+                      <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] gap-4">
                         {video.thumbnail_url && (
-                          <div className="w-full aspect-video relative rounded overflow-hidden bg-secondary">
+                          <div className="w-full h-28 sm:h-32 lg:h-44 relative overflow-hidden bg-secondary">
                             <Image
                               src={video.thumbnail_url}
                               alt={video.title}
                               className="object-cover"
                               fill
-                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                              sizes="(max-width: 640px) 100vw, 200px"
                             />
                           </div>
                         )}
-                        <div className="flex-1">
+                        <div className="flex-1 p-4">
                           <div className="flex items-start justify-between gap-2 mb-2">
                             <div className="flex-1 min-w-0">
                               <h3 className="font-bold text-lg break-words">
@@ -385,14 +365,16 @@ export default function AdminDashboard() {
                               </>
                             )}
                             <Button
-                              onClick={() => handleDelete(video.id)}
-                              variant="destructive"
+                              asChild
+                              variant="outline"
                               size="sm"
                               className="ml-auto flex-shrink-0"
-                              title="Delete this video"
+                              title="Edit this video"
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete
+                              <a href={`/admin/video/${video.id}`}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                              </a>
                             </Button>
                           </div>
                         </div>
