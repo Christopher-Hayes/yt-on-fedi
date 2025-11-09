@@ -447,11 +447,22 @@ export const postQueries = {
   getByApId: createQueryExecutor("SELECT * FROM posts WHERE ap_id = ?"),
 
   getByVideoId: createQueryExecutor(`
-    SELECT * FROM posts WHERE video_id = ?
+    SELECT p.id, p.video_id, p.content, p.published_at, p.ap_id, p.ap_url, p.is_published, p.created_at as post_created_at,
+           v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
+           v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
+           v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
+           v.cloudflare_thumbnail, v.mp4_url, v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
+    FROM posts p
+    JOIN videos v ON p.video_id = v.id
+    WHERE p.video_id = ?
   `),
 
   getPublished: createQueryExecutor(`
-    SELECT p.*, v.* 
+    SELECT p.id, p.video_id, p.content, p.published_at, p.ap_id, p.ap_url, p.is_published, p.created_at as post_created_at,
+           v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
+           v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
+           v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
+           v.cloudflare_thumbnail, v.mp4_url, v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
     FROM posts p
     JOIN videos v ON p.video_id = v.id
     WHERE p.is_published = 1
