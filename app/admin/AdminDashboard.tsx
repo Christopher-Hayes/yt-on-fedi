@@ -48,9 +48,20 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchVideos();
-    const interval = setInterval(fetchVideos, 5000);
-    return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    // Only poll when there are videos being downloaded or processed
+    const hasActiveUploads = videos.some(
+      (video) =>
+        video.status === "downloading" || video.status === "processing",
+    );
+
+    if (hasActiveUploads) {
+      const interval = setInterval(fetchVideos, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [videos]);
 
   async function fetchVideos() {
     try {
