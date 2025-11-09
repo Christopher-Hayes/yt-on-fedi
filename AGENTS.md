@@ -126,11 +126,6 @@
 - `pnpm dev` - Development server (port 4000)
 - `pnpm build` / `pnpm start` - Production build and server
 - `pnpm lint` - Biome linting and formatting
-- `pnpm generate-password` - Generate admin password hash
-- `pnpm cleanup-tokens` - Remove expired OAuth tokens (run daily)
-- `node scripts/reset-stuck-video.js <id>` - Reset failed video download
-- `pnpm migrate-avatars-to-r2` - Migrate avatars to Cloudflare R2
-- `pnpm migrate-captions-to-stream` - Migrate subtitles to Cloudflare Stream
 
 ## Environment Variables
 
@@ -160,14 +155,6 @@ D1_INITIAL_DELAY_MS=1000  # Initial retry delay in ms (default: 1000)
 D1_DEBUG=true  # Enable D1 debug logging
 ```
 
-### Cloudflare Setup
-1. Get Account ID from https://dash.cloudflare.com/
-2. Create API token with permissions: Stream Write/Read + R2 Write/Read
-3. Create R2 bucket (or let app auto-create)
-4. (Optional) Configure custom domain for R2 bucket
-
-
-
 ## Security Considerations
 
 ### Authentication
@@ -176,104 +163,32 @@ D1_DEBUG=true  # Enable D1 debug logging
 - Protected admin routes via middleware
 - Automatic session expiration and refresh
 
-### OAuth Token Security ✅ **ENHANCED**
+### OAuth Token Security
 - **24-Hour Expiration** - All OAuth tokens expire 24 hours after creation
 - **Automatic Cleanup** - Expired tokens rejected and deleted on use
 - **Manual Revocation** - Users can logout to immediately delete tokens
-- **Secure Storage** - Tokens stored in database, never exposed to client
-- **HTTP-Only Cookies** - Session cookies with 24-hour lifetime
 - **Cleanup Script** - `pnpm cleanup-tokens` removes expired tokens
-- **Cron Recommendation** - Run cleanup daily at 2 AM
 
-### Rate Limiting ✅ **IMPLEMENTED**
+### Rate Limiting
 - **Comment Posting** - 10 comments per 15 minutes per user
 - **In-Memory Tracking** - Resets on server restart
 - **429 Status** - Returns Retry-After header when limit exceeded
 - **Configuration** - Adjustable in `util/rateLimit.ts`
 
-### Content Sanitization ✅ **IMPLEMENTED**
+### Content Sanitization
 - **DOMPurify** - Whitelist-based HTML sanitization
 - **XSS Prevention** - Prevents malicious federated content
 - **Allowed Tags** - p, br, a, strong, em, b, i, u, span, ul, ol, li, blockquote, code, pre
 - **Allowed Attributes** - href, rel, class, target only
 - **Applied Everywhere** - All federated comment HTML sanitized
 
-### Video Downloads
-- URL validation for YouTube domains only
-- File path sanitization to prevent directory traversal
-- Disk space checks before downloads
-- Rate limiting recommended for production
-
-### Federation Security
-- Signature verification via Fedify (5-minute time window)
-- HTTP signature validation for incoming activities
-- HTTPS required for production federation
-- Content sanitization for remote posts
-
-### Database Security
-- Foreign key constraints enabled
-- Prepared statements prevent SQL injection
-- Transaction wrapping for data integrity
-- Regular database backups recommended
-
-### Security Best Practices
-1. **Run token cleanup daily**: `0 2 * * * cd /path/to/app && pnpm cleanup-tokens`
-2. **Monitor rate limits**: Check logs for 429 errors indicating abuse
-3. **Review token usage**: Use database queries to audit active tokens
-4. **Keep dependencies updated**: Especially DOMPurify and Fedify
-5. **Enable HTTPS**: Required for OAuth and federation security
-6. **Backup database regularly**: Includes sensitive OAuth app credentials
-
-## Common Pitfalls
-
-### Video Download Issues
-- **Problem**: yt-dlp fails with age-restricted videos
-  - **Solution**: Set `YT_DLP_COOKIES_BROWSER` environment variable
-- **Problem**: Download gets stuck
-  - **Solution**: Run `node scripts/reset-stuck-video.js <id>`
-- **Problem**: Out of disk space
-  - **Solution**: Monitor disk usage, clean up old videos
-
-### Federation Issues
-- **Problem**: Posts not federating
-  - **Solution**: Check HTTPS is enabled, verify SERVER_DOMAIN is correct
-- **Problem**: Followers not syncing
-  - **Solution**: Check inbox handler, verify signature validation
-- **Problem**: Instance actor not found
-  - **Solution**: Ensure INSTANCE_ACTOR matches SERVER_DOMAIN
-
-### Database (D1) Issues ✅ **FIXED**
-- **Problem**: D1 API timeout errors (429 status)
-  - **Solution**: Automatic retry with exponential backoff (default: 3 retries)
-  - **Configuration**: Adjust `D1_MAX_RETRIES` and `D1_INITIAL_DELAY_MS` env vars
-  - **Debug**: Enable `D1_DEBUG=true` to see retry attempts
-- **Problem**: Transient database connection failures
-  - **Solution**: Retries automatically handle 429, 502, 503, 504 errors
-  - **Fallback**: If retries exhausted, error message advises user to try again
-
-### Performance Issues
-- **Problem**: Video uploads slow
-  - **Solution**: Use faster yt-dlp binary, check network speed
-- **Problem**: Database queries slow
-  - **Solution**: Add indexes, monitor D1 performance metrics
-- **Problem**: Video streaming buffering
-  - **Solution**: Configure reverse proxy buffering, check disk I/O
-
-
-
 ## Collaboration Notes
 
 - **Package manager**: Use `pnpm`. Avoid generating `package-lock.json` or `yarn.lock`.
-- **Tooling**: Run `pnpm lint` before opening a PR that changes TypeScript/TSX files.
-- **Commits**: Prefer imperative messages (e.g., `Add video retry handler`). Group larger work into focused commits.
 - **Docs**: Update this `AGENTS.md` whenever workflows, scripts, or env requirements change.
-- **Secrets**: Redact or mock real credentials in examples. Use `.env.local` for local-only overrides.
 
 ## Remember
 - This is a **single-user** ActivityPub server (one bot account)
 - Videos are **downloaded and self-hosted** (not proxied from YouTube)
 - Always **test federation** with real ActivityPub servers during development
 - **HTTPS is required** for production federation
-- Consider **disk space management** for video storage
-- Implement **proper error handling** for yt-dlp failures
-- **Database backups** are critical (videos + metadata)
