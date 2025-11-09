@@ -438,7 +438,7 @@ if (!globalForFederation.federationInitialized) {
         const noteId = note.id?.href;
         const rawContent = note.content?.toString() || "";
         // Sanitize HTML content from federated sources to prevent XSS
-        const content = sanitizeHtml(rawContent);
+        const content = await sanitizeHtml(rawContent);
         const published =
           note.published?.toString() || new Date().toISOString();
 
