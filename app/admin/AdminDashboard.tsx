@@ -222,7 +222,8 @@ export default function AdminDashboard() {
                     key={video.id}
                     className="relative overflow-hidden border-border hover:border-primary/50 transition-colors"
                   >
-                    {video.status === "downloading" && (
+                    {(video.status === "downloading" ||
+                      video.status === "processing") && (
                       <div className="absolute bottom-0 left-0 right-0 h-1 bg-secondary">
                         <div
                           className="h-full bg-primary transition-all duration-300"
@@ -233,7 +234,7 @@ export default function AdminDashboard() {
                     <CardContent className="p-0">
                       <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] gap-4">
                         {video.thumbnail_url && (
-                          <div className="w-full h-28 sm:h-32 lg:h-44 relative overflow-hidden bg-secondary">
+                          <div className="w-full h-28 sm:h-32 lg:h-full relative overflow-hidden bg-secondary">
                             <Image
                               src={video.thumbnail_url}
                               alt={video.title}
@@ -243,8 +244,8 @@ export default function AdminDashboard() {
                             />
                           </div>
                         )}
-                        <div className="flex-1 p-4">
-                          <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex-1 flex flex-col p-4">
+                          <div className="grow flex items-start justify-between gap-2 mb-2">
                             <div className="flex-1 min-w-0">
                               <h3 className="font-bold text-lg break-words">
                                 {video.title}
@@ -262,25 +263,64 @@ export default function AdminDashboard() {
                               {video.status === "processing" &&
                                 video.download_progress != null && (
                                   <div className="text-xs font-medium mt-1 space-y-0.5">
-                                    {video.download_progress <= 50 ? (
+                                    {video.download_progress < 30 ? (
                                       <p className="text-primary">
                                         Downloading from YouTube:{" "}
-                                        {Math.min(
-                                          video.download_progress * 2,
-                                          100,
+                                        {Math.round(
+                                          (video.download_progress / 30) * 100,
                                         )}
                                         %
                                       </p>
-                                    ) : (
+                                    ) : video.download_progress < 70 ? (
                                       <>
                                         <p className="text-green-600">
                                           ✓ Download complete
                                         </p>
                                         <p className="text-primary">
                                           Uploading to Cloudflare Stream:{" "}
-                                          {Math.min(
-                                            (video.download_progress - 50) * 2,
-                                            100,
+                                          {Math.round(
+                                            ((video.download_progress - 30) /
+                                              40) *
+                                              100,
+                                          )}
+                                          %
+                                        </p>
+                                      </>
+                                    ) : video.download_progress < 80 ? (
+                                      <>
+                                        <p className="text-green-600">
+                                          ✓ Download complete
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ Upload complete
+                                        </p>
+                                        <p className="text-primary">
+                                          Processing subtitles:{" "}
+                                          {Math.round(
+                                            ((video.download_progress - 70) /
+                                              10) *
+                                              100,
+                                          )}
+                                          %
+                                        </p>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <p className="text-green-600">
+                                          ✓ Download complete
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ Upload complete
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ Subtitles processed
+                                        </p>
+                                        <p className="text-primary">
+                                          Creating MP4 download:{" "}
+                                          {Math.round(
+                                            ((video.download_progress - 80) /
+                                              20) *
+                                              100,
                                           )}
                                           %
                                         </p>

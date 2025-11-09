@@ -352,12 +352,12 @@ export async function downloadVideo(
           const progress = Math.floor(Number.parseFloat(progressMatch[1]));
 
           // Only update if progress changed by at least 1%
-          // Download is 50% of total progress (other 50% is Cloudflare upload)
+          // Download is 30% of total progress (0-30%)
           if (progress !== lastProgress && progress >= 0 && progress <= 100) {
             lastProgress = progress;
             // Note: Fire and forget - don't await to avoid blocking progress updates
             videoQueries.updateProgress
-              .run(Math.floor(progress / 2), videoId)
+              .run(Math.floor(progress * 0.3), videoId)
               .catch(console.error);
           }
         }
@@ -379,7 +379,7 @@ export async function downloadVideo(
             lastProgress = progress;
             // Note: Fire and forget - don't await to avoid blocking progress updates
             videoQueries.updateProgress
-              .run(Math.floor(progress / 2), videoId)
+              .run(Math.floor(progress * 0.3), videoId)
               .catch(console.error);
           }
         }
@@ -393,7 +393,7 @@ export async function downloadVideo(
 
     // Update status to processing (uploading to Cloudflare)
     await videoQueries.updateStatus.run("processing", null, videoId);
-    await videoQueries.updateProgress.run(50, videoId);
+    await videoQueries.updateProgress.run(30, videoId);
 
     // Upload to Cloudflare Stream
     console.log("📤 Uploading video to Cloudflare Stream...");
@@ -404,8 +404,8 @@ export async function downloadVideo(
         youtubeUrl,
       },
       (progress, stage) => {
-        // Cloudflare progress is the second 50% (50-100%)
-        const totalProgress = 50 + Math.floor(progress / 2);
+        // Upload is 40% of total progress (30-70%)
+        const totalProgress = 30 + Math.floor(progress * 0.4);
         // Note: Fire and forget - don't await to avoid blocking progress updates
         videoQueries.updateProgress
           .run(totalProgress, videoId)
@@ -418,14 +418,21 @@ export async function downloadVideo(
       `✅ Video uploaded to Cloudflare Stream: ${cloudflareMetadata.uid}`,
     );
 
-    // Create MP4 download for Mastodon compatibility
+    // Update progress after upload complete (70%)
+    await videoQueries.updateProgress.run(70, videoId);
+
+    // Process and upload subtitle files to Cloudflare Stream (10% of progress)
+    console.log("📝 Processing and uploading subtitles...");
+    await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
+    await videoQueries.updateProgress.run(80, videoId);
+    console.log(`✅ Subtitles processed`);
+
+    // Create MP4 download for Mastodon compatibility (20% of progress)
     console.log("📦 Creating MP4 download for federated posts...");
     const { createMp4Download } = await import("./cloudflareStream");
     const mp4Url = await createMp4Download(cloudflareMetadata.uid);
+    await videoQueries.updateProgress.run(100, videoId);
     console.log(`✅ MP4 download available at: ${mp4Url}`);
-
-    // Process and upload subtitle files to Cloudflare Stream
-    await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
 
     // Update database with Cloudflare Stream info
     await videoQueries.updateCloudflareInfo.run(
