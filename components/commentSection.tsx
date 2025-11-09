@@ -12,6 +12,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Loader2, MessageSquare } from "lucide-react";
+import { getComments } from "@/util/commentActions";
 
 interface Reply {
   id: number;
@@ -52,13 +53,11 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
   const loadComments = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/comments/${videoId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setReplies(data.replies || []);
-      }
+      const replies = await getComments(videoId);
+      setReplies(replies);
     } catch (error) {
       console.error("Failed to load comments:", error);
+      setReplies([]);
     } finally {
       setLoading(false);
     }

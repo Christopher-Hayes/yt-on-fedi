@@ -27,11 +27,11 @@
 
 ### Key Directories
 - **app/** - Next.js App Router pages and API routes
-  - `[fedify]/` - ActivityPub federation endpoints
-  - `admin/` - Admin dashboard (protected by NextAuth)
-  - `api/` - REST API endpoints (video streaming, comments, OAuth)
-  - `video/[id]/` - Public video pages with Vidstack player
-- **util/** - Server utilities (database, federation, video processing, auth)
+  - `[fedify]/` - ActivityPub federation endpoints (required by spec)
+  - `admin/` - Admin dashboard (protected by NextAuth, uses server actions)
+  - `api/` - Minimal API routes (OAuth callbacks, video streaming, NextAuth)
+  - `watch/[id]/` - Public video pages with Vidstack player
+- **util/** - Server utilities (database, federation, video processing, auth, **server actions**)
 - **components/** - React components (UI library + custom components)
 - **scripts/** - Admin utilities (password generation, migrations, cleanup)
 - **public/** - Static assets (SVG illustrations)
@@ -74,6 +74,23 @@
 - Handle Create → check for `inReplyTo` to identify comments
 - Handle Undo → process unfollows
 
+### Server Actions vs API Routes
+
+**Server Actions** (in `util/`):
+- **Admin Operations**: Video creation, deletion, retry, publish/unpublish (in `videoActions.ts`)
+- **Comments**: Fetching comments for display (in `commentActions.ts`)
+- **Benefits**: Better security (automatic CSRF protection), type safety, simpler code, automatic revalidation
+
+**API Routes** (in `app/api/`):
+- **OAuth**: Mastodon OAuth callbacks and registration (require external redirects)
+- **Comment Posting**: `/api/comments/[videoId]/post` (complex OAuth flow, rate limiting)
+- **NextAuth**: `/api/auth/[...nextauth]` (required by NextAuth)
+- **Federation**: `app/[fedify]/` - ActivityPub endpoints (required by ActivityPub spec)
+
+**When to Use**:
+- Use **server actions** for all admin operations and data fetching
+- Use **API routes** only when required (OAuth callbacks, external access, streaming)
+
 ### Fediverse Comments System
 
 **Features**: View federated replies, Mastodon OAuth login, post comments directly, 24-hour token expiration, rate limiting, HTML sanitization
@@ -98,7 +115,8 @@
 - Tailwind CSS utilities, CSS custom properties in `globals.css`
 
 ### Key Patterns
-- **Database**: Use prepared statements from `util/database.ts`, wrap multi-step ops in transactions
+- **Server Actions**: Admin operations (create, delete, retry, publish) use server actions in `util/videoActions.ts` and `util/commentActions.ts` for better security and type safety
+- **Database**: Use prepared statements from `util/databaseD1.ts`, wrap multi-step ops in transactions
 - **Video Downloads**: Always try-catch, update status to "error" on failure, provide retry functionality
 - **ActivityPub**: Pass `{ documentLoader }` to Fedify methods, use `instanceof` checks for vocab objects
 - **Error Handling**: Graceful failures, user-friendly messages, proper status updates
