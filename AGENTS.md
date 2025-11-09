@@ -137,6 +137,9 @@ YT_DLP_COOKIES_BROWSER=firefox  # For age-restricted videos
 CLOUDFLARE_R2_PUBLIC_URL=https://assets.your-domain.com
 DISPLAY_NAME="My Video Bot"
 BIO="Sharing videos on the fediverse"
+D1_MAX_RETRIES=3  # Max retries for D1 API timeout errors (default: 3)
+D1_INITIAL_DELAY_MS=1000  # Initial retry delay in ms (default: 1000)
+D1_DEBUG=true  # Enable D1 debug logging
 ```
 
 ### Cloudflare Setup
@@ -221,11 +224,20 @@ BIO="Sharing videos on the fediverse"
 - **Problem**: Instance actor not found
   - **Solution**: Ensure INSTANCE_ACTOR matches SERVER_DOMAIN
 
+### Database (D1) Issues ✅ **FIXED**
+- **Problem**: D1 API timeout errors (429 status)
+  - **Solution**: Automatic retry with exponential backoff (default: 3 retries)
+  - **Configuration**: Adjust `D1_MAX_RETRIES` and `D1_INITIAL_DELAY_MS` env vars
+  - **Debug**: Enable `D1_DEBUG=true` to see retry attempts
+- **Problem**: Transient database connection failures
+  - **Solution**: Retries automatically handle 429, 502, 503, 504 errors
+  - **Fallback**: If retries exhausted, error message advises user to try again
+
 ### Performance Issues
 - **Problem**: Video uploads slow
   - **Solution**: Use faster yt-dlp binary, check network speed
 - **Problem**: Database queries slow
-  - **Solution**: Add indexes, consider PostgreSQL for production
+  - **Solution**: Add indexes, monitor D1 performance metrics
 - **Problem**: Video streaming buffering
   - **Solution**: Configure reverse proxy buffering, check disk I/O
 

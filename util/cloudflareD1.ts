@@ -61,18 +61,55 @@ export interface D1Query {
   params?: Array<string | number | boolean | null>;
 }
 
+/**
+ * Retry configuration
+ */
+interface RetryOptions {
+  maxRetries?: number;
+  initialDelayMs?: number;
+  maxDelayMs?: number;
+  backoffMultiplier?: number;
+}
+
+const DEFAULT_RETRY_OPTIONS: Required<RetryOptions> = {
+  maxRetries: 3,
+  initialDelayMs: 1000,
+  maxDelayMs: 10000,
+  backoffMultiplier: 2,
+};
+
+/**
+ * Check if an error is transient and should be retried
+ */
+function isTransientError(status: number): boolean {
+  return (
+    status === 429 || // Too Many Requests / Timeout
+    status === 503 || // Service Unavailable
+    status === 504 || // Gateway Timeout
+    status === 502 // Bad Gateway
+  );
+}
+
+/**
+ * Sleep for a given number of milliseconds
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class CloudflareD1Client {
   private accountId: string;
   private databaseId: string;
   private apiToken: string;
   private baseUrl: string;
   private debug: boolean;
+  private retryOptions: Required<RetryOptions>;
 
   constructor(
     accountId: string,
     databaseId: string,
     apiToken: string,
-    options?: { debug?: boolean },
+    options?: { debug?: boolean; retry?: RetryOptions },
   ) {
     if (!accountId) {
       throw new Error("Cloudflare Account ID is required");
@@ -89,6 +126,7 @@ export class CloudflareD1Client {
     this.apiToken = apiToken;
     this.baseUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}`;
     this.debug = options?.debug ?? process.env.D1_DEBUG === "true";
+    this.retryOptions = { ...DEFAULT_RETRY_OPTIONS, ...options?.retry };
   }
 
   /**
@@ -221,51 +259,134 @@ export class CloudflareD1Client {
   }
 
   /**
-   * Make a request to the D1 REST API
+   * Make a request to the D1 REST API with automatic retries for transient errors
    */
   private async fetch<T>(
     path: string,
     options: RequestInit,
   ): Promise<D1ApiResponse<T>> {
     const url = `${this.baseUrl}${path}`;
+    let lastError: Error | null = null;
+    let lastStatus: number | null = null;
 
-    if (this.debug) {
-      console.log("[D1 Debug] Request:", {
-        url,
-        method: options.method,
-        body: options.body,
-      });
+    for (let attempt = 0; attempt <= this.retryOptions.maxRetries; attempt++) {
+      try {
+        if (this.debug && attempt > 0) {
+          console.log(
+            `[D1 Debug] Retry attempt ${attempt}/${this.retryOptions.maxRetries}`,
+          );
+        }
+
+        if (this.debug) {
+          console.log("[D1 Debug] Request:", {
+            url,
+            method: options.method,
+            body: options.body,
+            attempt: attempt + 1,
+            maxRetries: this.retryOptions.maxRetries,
+          });
+        }
+
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.apiToken}`,
+            ...options.headers,
+          },
+        });
+
+        lastStatus = response.status;
+        const data = (await response.json()) as D1ApiResponse<T>;
+
+        if (this.debug) {
+          console.log("[D1 Debug] Response:", {
+            status: response.status,
+            success: data.success,
+            errors: data.errors,
+            resultCount: data.result?.length,
+          });
+        }
+
+        // Check for transient errors that should be retried
+        if (!response.ok || !data.success) {
+          const errorMessages =
+            data.errors?.map((e) => e.message).join(", ") || "Unknown error";
+
+          lastError = new Error(
+            `D1 API request failed (${response.status}): ${errorMessages}`,
+          );
+
+          // If this is a transient error and we have retries left, retry
+          if (
+            isTransientError(response.status) &&
+            attempt < this.retryOptions.maxRetries
+          ) {
+            const delay = Math.min(
+              this.retryOptions.initialDelayMs *
+                Math.pow(this.retryOptions.backoffMultiplier, attempt),
+              this.retryOptions.maxDelayMs,
+            );
+
+            console.warn(
+              `[D1] Transient error (${response.status}): ${errorMessages}. Retrying in ${delay}ms... (attempt ${attempt + 1}/${this.retryOptions.maxRetries})`,
+            );
+
+            await sleep(delay);
+            continue; // Retry the request
+          }
+
+          // Non-transient error or out of retries
+          throw lastError;
+        }
+
+        // Success!
+        return data;
+      } catch (error) {
+        // Preserve the error for reporting
+        lastError = error instanceof Error ? error : new Error(String(error));
+
+        // If this is our own D1 API error and it's not transient, re-throw immediately
+        if (
+          error instanceof Error &&
+          error.message.includes("D1 API request failed") &&
+          lastStatus !== null &&
+          !isTransientError(lastStatus)
+        ) {
+          console.error(
+            `[D1] Non-transient error (${lastStatus}), not retrying:`,
+            lastError.message,
+          );
+          throw error;
+        }
+
+        // Network errors or transient errors - retry if we have attempts left
+        if (attempt < this.retryOptions.maxRetries) {
+          const delay = Math.min(
+            this.retryOptions.initialDelayMs *
+              Math.pow(this.retryOptions.backoffMultiplier, attempt),
+            this.retryOptions.maxDelayMs,
+          );
+
+          console.warn(
+            `[D1] Error: ${lastError.message}. Retrying in ${delay}ms... (attempt ${attempt + 1}/${this.retryOptions.maxRetries})`,
+          );
+
+          await sleep(delay);
+          continue; // Retry the request
+        }
+
+        // Out of retries, will throw below
+        console.error(
+          `[D1] All retries exhausted after ${attempt + 1} attempts`,
+        );
+      }
     }
 
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiToken}`,
-        ...options.headers,
-      },
-    });
-
-    const data = (await response.json()) as D1ApiResponse<T>;
-
-    if (this.debug) {
-      console.log("[D1 Debug] Response:", {
-        status: response.status,
-        success: data.success,
-        errors: data.errors,
-        resultCount: data.result?.length,
-      });
-    }
-
-    if (!response.ok || !data.success) {
-      const errorMessages =
-        data.errors?.map((e) => e.message).join(", ") || "Unknown error";
-      throw new Error(
-        `D1 API request failed (${response.status}): ${errorMessages}`,
-      );
-    }
-
-    return data;
+    // All retries exhausted
+    const errorMessage = lastError?.message || "Unknown error";
+    const retriesInfo = `after ${this.retryOptions.maxRetries} ${this.retryOptions.maxRetries === 1 ? "retry" : "retries"}`;
+    throw new Error(`D1 API request failed ${retriesInfo}: ${errorMessage}`);
   }
 
   /**
@@ -304,6 +425,7 @@ export class CloudflareD1Client {
  */
 export function createD1Client(options?: {
   debug?: boolean;
+  retry?: RetryOptions;
 }): CloudflareD1Client {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
@@ -315,7 +437,26 @@ export function createD1Client(options?: {
     );
   }
 
-  return new CloudflareD1Client(accountId, databaseId, apiToken, options);
+  // Allow environment variable overrides for retry configuration
+  const retryOptions: RetryOptions = {
+    ...options?.retry,
+  };
+
+  // Only add environment variables if they are set (don't override with undefined)
+  if (process.env.D1_MAX_RETRIES) {
+    retryOptions.maxRetries = Number.parseInt(process.env.D1_MAX_RETRIES, 10);
+  }
+  if (process.env.D1_INITIAL_DELAY_MS) {
+    retryOptions.initialDelayMs = Number.parseInt(
+      process.env.D1_INITIAL_DELAY_MS,
+      10,
+    );
+  }
+
+  return new CloudflareD1Client(accountId, databaseId, apiToken, {
+    debug: options?.debug,
+    retry: retryOptions,
+  });
 }
 
 /**

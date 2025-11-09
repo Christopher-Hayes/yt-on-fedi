@@ -18,10 +18,12 @@ export async function GET() {
     const videos = (await videoQueries.getAll.all()) as Video[];
 
     // For each video, get associated post if exists
-    const videosWithPosts = videos.map(async (video) => {
-      const post = await postQueries.getByVideoId.get(video.id);
-      return { ...video, post };
-    });
+    const videosWithPosts = await Promise.all(
+      videos.map(async (video) => {
+        const post = await postQueries.getByVideoId.get(video.id);
+        return { ...video, post };
+      }),
+    );
 
     return NextResponse.json({ videos: videosWithPosts });
   } catch (error) {

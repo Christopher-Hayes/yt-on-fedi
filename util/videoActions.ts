@@ -54,7 +54,11 @@ export async function getVideos(): Promise<VideoWithPost[]> {
     return videosWithPosts;
   } catch (error) {
     console.error("Error fetching videos:", error);
-    throw new Error("Failed to fetch videos");
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
+    throw new Error(
+      `Failed to fetch videos: ${errorMessage}. This may be a temporary database issue, please refresh the page.`,
+    );
   }
 }
 
@@ -78,26 +82,44 @@ export async function createVideo(youtubeUrl: string, content?: string) {
   }
 
   // Check if video already exists
-  const existing = await videoQueries.getByYoutubeId.get(youtubeId);
-  if (existing) {
-    throw new Error("Video already exists");
+  try {
+    const existing = await videoQueries.getByYoutubeId.get(youtubeId);
+    if (existing) {
+      throw new Error("Video already exists");
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message === "Video already exists") {
+      throw error;
+    }
+    console.error("Error checking for existing video:", error);
+    throw new Error(
+      `Failed to check if video exists: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
   }
 
   // Create video record
-  const result = await videoQueries.create.run(
-    youtubeUrl,
-    youtubeId,
-    "Processing...", // title will be updated after metadata fetch
-    null, // description
-    null, // thumbnail
-    null, // duration
-    null, // uploader
-    null, // channel
-    null, // upload_date
-    "pending",
-  );
+  let videoId: number;
+  try {
+    const result = await videoQueries.create.run(
+      youtubeUrl,
+      youtubeId,
+      "Processing...", // title will be updated after metadata fetch
+      null, // description
+      null, // thumbnail
+      null, // duration
+      null, // uploader
+      null, // channel
+      null, // upload_date
+      "pending",
+    );
+    videoId = Number(result.lastInsertRowid);
+  } catch (error) {
+    console.error("Error creating video record:", error);
+    throw new Error(
+      `Failed to create video record: ${error instanceof Error ? error.message : "Unknown error"}. This may be a temporary database issue, please try again.`,
+    );
+  }
 
-  const videoId = Number(result.lastInsertRowid);
   const video = (await videoQueries.getById.get(videoId)) as Video;
 
   // Create associated post with empty content initially (will be updated with video title)
@@ -105,12 +127,25 @@ export async function createVideo(youtubeUrl: string, content?: string) {
   const apId = `https://${serverDomain}/video/${videoId}`;
   const apUrl = apId;
 
-  await postQueries.create.run(
-    videoId,
-    content || "", // Use custom content or empty string
-    apId,
-    apUrl,
-  );
+  try {
+    await postQueries.create.run(
+      videoId,
+      content || "", // Use custom content or empty string
+      apId,
+      apUrl,
+    );
+  } catch (error) {
+    console.error("Error creating post record:", error);
+    // Try to clean up the video record if post creation fails
+    try {
+      await videoQueries.delete.run(videoId);
+    } catch (deleteError) {
+      console.error("Failed to clean up video record:", deleteError);
+    }
+    throw new Error(
+      `Failed to create post record: ${error instanceof Error ? error.message : "Unknown error"}`,
+    );
+  }
 
   // Start video processing in background (don't await)
   processVideoBackground(videoId, youtubeUrl, content).catch((error) => {
