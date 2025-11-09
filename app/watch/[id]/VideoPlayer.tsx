@@ -42,6 +42,7 @@ interface VideoPlayerProps {
   cloudflarePlaybackHls?: string | null;
   cloudflarePlaybackDash?: string | null;
   cloudflareThumbnail?: string | null;
+  disableOverlay?: boolean;
 }
 
 interface SubtitleTrack {
@@ -62,11 +63,12 @@ export default function VideoPlayer({
   cloudflarePlaybackHls,
   cloudflarePlaybackDash,
   cloudflareThumbnail,
+  disableOverlay = false,
 }: VideoPlayerProps) {
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [hasInteracted, setHasInteracted] = useState(false);
-  const [isVideoVisible, setIsVideoVisible] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(disableOverlay);
+  const [isVideoVisible, setIsVideoVisible] = useState(disableOverlay);
   const [isOverlayClicked, setIsOverlayClicked] = useState(false);
   const [showTimeRemaining, setShowTimeRemaining] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export default function VideoPlayer({
   return (
     <div className="relative w-full max-h-[70vh] pt-4 md:pt-0">
       {/* Custom Pre-Play Overlay */}
-      {!hasInteracted && (
+      {!disableOverlay && !hasInteracted && (
         <div
           onClick={handleOverlayClick}
           className={`absolute inset-0 z-50 cursor-pointer flex items-center justify-center transition-opacity duration-300 ${

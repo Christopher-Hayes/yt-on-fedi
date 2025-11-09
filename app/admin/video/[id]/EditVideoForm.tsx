@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import type { Video, Post } from "@/util/databaseD1";
 import {
   updateVideo,
@@ -10,6 +11,10 @@ import {
   publishPost,
   unpublishPost,
 } from "@/util/videoActions";
+
+const VideoPlayer = dynamic(() => import("@/app/watch/[id]/VideoPlayer"), {
+  ssr: false,
+});
 import {
   Card,
   CardContent,
@@ -152,7 +157,19 @@ export function EditVideoForm({ video }: EditVideoFormProps) {
         {/* Video Preview */}
         <Card className="mb-6 border-border">
           <CardContent className="p-4">
-            {video.thumbnail_url && (
+            {video.status === "ready" &&
+            (video.cloudflare_playback_hls ||
+              video.cloudflare_playback_dash) ? (
+              <div className="w-full mb-4">
+                <VideoPlayer
+                  videoId={video.id}
+                  cloudflarePlaybackHls={video.cloudflare_playback_hls}
+                  cloudflarePlaybackDash={video.cloudflare_playback_dash}
+                  cloudflareThumbnail={video.cloudflare_thumbnail}
+                  disableOverlay={true}
+                />
+              </div>
+            ) : video.thumbnail_url ? (
               <div className="w-full aspect-video relative rounded overflow-hidden bg-secondary mb-4">
                 <Image
                   src={video.thumbnail_url}
@@ -162,7 +179,7 @@ export function EditVideoForm({ video }: EditVideoFormProps) {
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                 />
               </div>
-            )}
+            ) : null}
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 <strong>YouTube URL:</strong>{" "}
