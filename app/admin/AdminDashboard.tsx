@@ -251,23 +251,25 @@ export default function AdminDashboard() {
                       </div>
                     )}
                     <CardContent className="p-4">
-                      <div className="flex gap-4">
+                      <div className="flex flex-col gap-4">
                         {video.thumbnail_url && (
-                          <Image
-                            src={video.thumbnail_url}
-                            alt={video.title}
-                            className="object-cover rounded bg-secondary"
-                            width={160}
-                            height={96}
-                          />
+                          <div className="w-full aspect-video relative rounded overflow-hidden bg-secondary">
+                            <Image
+                              src={video.thumbnail_url}
+                              alt={video.title}
+                              className="object-cover"
+                              fill
+                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            />
+                          </div>
                         )}
                         <div className="flex-1">
-                          <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-start justify-between gap-2 mb-2">
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-lg">
+                              <h3 className="font-bold text-lg break-words">
                                 {video.title}
                               </h3>
-                              <p className="text-sm text-muted-foreground truncate">
+                              <p className="text-sm text-muted-foreground break-all">
                                 {video.youtube_url}
                               </p>
                               {video.status === "downloading" &&
@@ -324,12 +326,13 @@ export default function AdminDashboard() {
                             </div>
                           )}
 
-                          <div className="flex gap-2 mt-3">
+                          <div className="flex flex-wrap gap-2 mt-3">
                             {video.status === "error" && (
                               <Button
                                 onClick={() => handleRetry(video.id)}
                                 variant="default"
                                 size="sm"
+                                className="flex-shrink-0"
                               >
                                 <RotateCw className="mr-2 h-4 w-4" />
                                 Retry
@@ -345,11 +348,17 @@ export default function AdminDashboard() {
                                       }
                                       variant="secondary"
                                       size="sm"
+                                      className="flex-shrink-0"
                                     >
                                       <CircleOff className="mr-2 h-4 w-4" />
                                       Unpublish
                                     </Button>
-                                    <Button asChild variant="outline" size="sm">
+                                    <Button
+                                      asChild
+                                      variant="outline"
+                                      size="sm"
+                                      className="flex-shrink-0"
+                                    >
                                       <a
                                         href={`/watch/${video.id}`}
                                         target="_blank"
@@ -367,6 +376,7 @@ export default function AdminDashboard() {
                                     }
                                     variant="default"
                                     size="sm"
+                                    className="flex-shrink-0"
                                   >
                                     <Upload className="mr-2 h-4 w-4" />
                                     Publish
@@ -378,7 +388,7 @@ export default function AdminDashboard() {
                               onClick={() => handleDelete(video.id)}
                               variant="destructive"
                               size="sm"
-                              className="ml-auto"
+                              className="ml-auto flex-shrink-0"
                               title="Delete this video"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
