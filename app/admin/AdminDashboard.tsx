@@ -235,9 +235,9 @@ export default function AdminDashboard() {
                   >
                     {(video.status === "downloading" ||
                       video.status === "processing") && (
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-secondary">
+                      <div className="absolute z-10 bottom-0 left-0 right-0 h-1 bg-secondary">
                         <div
-                          className="h-full bg-primary transition-all duration-300"
+                          className="h-full bg-primary transition-all duration-500 ease-out"
                           style={{ width: `${video.download_progress ?? 0}%` }}
                         />
                       </div>
@@ -274,15 +274,15 @@ export default function AdminDashboard() {
                               {video.status === "processing" &&
                                 video.download_progress != null && (
                                   <div className="text-xs font-medium mt-1 space-y-0.5">
-                                    {video.download_progress < 30 ? (
+                                    {video.download_progress < 20 ? (
                                       <p className="text-primary">
                                         Downloading from YouTube:{" "}
                                         {Math.round(
-                                          (video.download_progress / 30) * 100,
+                                          (video.download_progress / 20) * 100,
                                         )}
                                         %
                                       </p>
-                                    ) : video.download_progress < 70 ? (
+                                    ) : video.download_progress < 80 ? (
                                       <>
                                         <p className="text-green-600">
                                           ✓ Download complete
@@ -290,14 +290,14 @@ export default function AdminDashboard() {
                                         <p className="text-primary">
                                           Uploading to Cloudflare Stream:{" "}
                                           {Math.round(
-                                            ((video.download_progress - 30) /
-                                              40) *
+                                            ((video.download_progress - 20) /
+                                              60) *
                                               100,
                                           )}
                                           %
                                         </p>
                                       </>
-                                    ) : video.download_progress < 80 ? (
+                                    ) : video.download_progress < 90 ? (
                                       <>
                                         <p className="text-green-600">
                                           ✓ Download complete
@@ -308,7 +308,7 @@ export default function AdminDashboard() {
                                         <p className="text-primary">
                                           Processing subtitles:{" "}
                                           {Math.round(
-                                            ((video.download_progress - 70) /
+                                            ((video.download_progress - 80) /
                                               10) *
                                               100,
                                           )}
@@ -329,8 +329,8 @@ export default function AdminDashboard() {
                                         <p className="text-primary">
                                           Creating MP4 download:{" "}
                                           {Math.round(
-                                            ((video.download_progress - 80) /
-                                              20) *
+                                            ((video.download_progress - 90) /
+                                              10) *
                                               100,
                                           )}
                                           %
@@ -384,21 +384,42 @@ export default function AdminDashboard() {
                                       <CircleOff className="mr-2 h-4 w-4" />
                                       Unpublish
                                     </Button>
-                                    <Button
-                                      asChild
-                                      variant="outline"
-                                      size="sm"
-                                      className="flex-shrink-0"
-                                    >
-                                      <a
-                                        href={`/watch/${video.id}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                    {process.env.NODE_ENV === "development" && (
+                                      <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="flex-shrink-0"
                                       >
-                                        <Eye className="mr-2 h-4 w-4" />
-                                        View Post
-                                      </a>
-                                    </Button>
+                                        <a
+                                          href={`/watch/${video.id}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          <Eye className="mr-2 h-4 w-4" />
+                                          View Post (Local)
+                                        </a>
+                                      </Button>
+                                    )}
+                                    {process.env.NEXT_PUBLIC_SERVER_DOMAIN ? (
+                                      <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="flex-shrink-0"
+                                      >
+                                        <a
+                                          href={`https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}/watch/${video.id}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          <Eye className="mr-2 h-4 w-4" />
+                                          View Post (Server)
+                                        </a>
+                                      </Button>
+                                    ) : (
+                                      <span>Server domain not set</span>
+                                    )}
                                   </>
                                 ) : (
                                   <Button

@@ -503,20 +503,50 @@ export async function uploadAndProcessVideo(
 
   const uid = await uploadVideoViaTUS(filePath, metadata, (uploadProgress) => {
     if (onProgress) {
-      onProgress(uploadProgress * 0.5, "uploading"); // Upload is 50% of total progress
+      // Upload is 0-80% of total progress, processing is 80-100%
+      onProgress(Math.floor(uploadProgress * 0.8), "uploading");
     }
   });
 
   if (onProgress) {
-    onProgress(50, "processing");
+    onProgress(80, "processing");
   }
 
-  // Step 2: Wait for video to be processed
-  const videoMetadata = await waitForVideoReady(uid);
+  // Step 2: Wait for video to be processed and poll for progress
+  let processingProgress = 80;
+  const startTime = Date.now();
+  const maxWaitTime = 30 * 60 * 1000; // 30 minutes
+  const pollInterval = 5000; // 5 seconds
 
-  if (onProgress) {
-    onProgress(100, "processing");
+  while (Date.now() - startTime < maxWaitTime) {
+    const metadata = await getVideoMetadata(uid);
+
+    // Report gradual progress during processing (80-100%)
+    if (metadata.status.state === "inprogress" && metadata.status.pctComplete) {
+      // Map Cloudflare's processing percentage (0-100) to our range (80-100)
+      const cfProgress = Number.parseFloat(metadata.status.pctComplete);
+      processingProgress = 80 + Math.floor(cfProgress * 0.2);
+      if (onProgress) {
+        onProgress(processingProgress, "processing");
+      }
+    }
+
+    if (metadata.readyToStream) {
+      if (onProgress) {
+        onProgress(100, "processing");
+      }
+      return metadata;
+    }
+
+    if (metadata.status.state === "error") {
+      throw new Error(
+        `Video processing failed: ${metadata.status.errorReasonCode} - ${metadata.status.errorReasonText}`,
+      );
+    }
+
+    // Wait before polling again
+    await new Promise((resolve) => setTimeout(resolve, pollInterval));
   }
 
-  return videoMetadata;
+  throw new Error(`Video processing timed out after ${maxWaitTime}ms`);
 }

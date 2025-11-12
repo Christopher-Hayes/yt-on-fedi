@@ -22,12 +22,12 @@ export async function GET(request: NextRequest) {
   }
 
   const [, username, domain] = match;
-  const user = await userQueries.get.get() as User | undefined;
+  const user = (await userQueries.get.get()) as User | undefined;
 
   if (
     !user ||
     user.username !== username ||
-    domain !== process.env.SERVER_DOMAIN
+    domain !== process.env.NEXT_PUBLIC_SERVER_DOMAIN
   ) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }

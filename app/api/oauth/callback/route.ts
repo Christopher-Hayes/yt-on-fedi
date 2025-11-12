@@ -5,7 +5,7 @@ import {
   type OAuthApp,
 } from "@/util/databaseD1";
 
-const SERVER_DOMAIN = process.env.SERVER_DOMAIN;
+const SERVER_DOMAIN = process.env.NEXT_PUBLIC_SERVER_DOMAIN;
 
 /**
  * OAuth callback endpoint

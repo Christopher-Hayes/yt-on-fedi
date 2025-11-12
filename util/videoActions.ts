@@ -130,7 +130,8 @@ export async function createVideo(youtubeUrl: string, content?: string) {
   const video = (await videoQueries.getById.get(videoId)) as Video;
 
   // Create associated post with empty content initially (will be updated with video title)
-  const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
+  const serverDomain =
+    process.env.NEXT_PUBLIC_SERVER_DOMAIN || "localhost:4000";
   const apId = `https://${serverDomain}/video/${videoId}`;
   const apUrl = apId;
 
@@ -352,7 +353,7 @@ export async function publishPost(postId: number) {
         attachments.push(
           new FedifyVideo({
             url: new URL(
-              `https://${process.env.SERVER_DOMAIN}/api/video/${video.id}`,
+              `https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}/api/video/${video.id}`,
             ),
             mediaType: "video/mp4",
             name: video.title,
@@ -374,7 +375,7 @@ export async function publishPost(postId: number) {
       const createActivity = new Create({
         id: new URL(`${publishedPost.ap_id}/activity`),
         actor: new URL(
-          `https://${process.env.SERVER_DOMAIN}/users/${user.username}`,
+          `https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}/users/${user.username}`,
         ),
         object: note,
         published: publishedInstant,
@@ -383,7 +384,7 @@ export async function publishPost(postId: number) {
 
       // Send to all followers
       const ctx = federation.createContext(
-        new URL(`https://${process.env.SERVER_DOMAIN}`),
+        new URL(`https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}`),
       );
 
       for (const follower of followers) {

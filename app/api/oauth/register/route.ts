@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { oauthAppQueries, type OAuthApp } from "@/util/databaseD1";
 
-const SERVER_DOMAIN = process.env.SERVER_DOMAIN;
+const SERVER_DOMAIN = process.env.NEXT_PUBLIC_SERVER_DOMAIN;
 
 /**
  * Register an OAuth application with a Mastodon instance

@@ -6,7 +6,7 @@ import {
   type Post,
 } from "@/util/databaseD1";
 import type { Metadata } from "next";
-import VideoPlayer from "./VideoPlayer";
+import VideoPlayer from "../../../components/videoPlayer";
 import CollapsibleDescription from "@/components/collapsibleDescription";
 import ChannelAvatar from "@/components/channelAvatar";
 import CommentSection from "@/components/commentSection";
@@ -32,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Video Not Found" };
   }
 
-  const serverDomain = process.env.SERVER_DOMAIN || "localhost:4000";
+  const serverDomain =
+    process.env.NEXT_PUBLIC_SERVER_DOMAIN || "localhost:4000";
 
   return {
     title: video.title,

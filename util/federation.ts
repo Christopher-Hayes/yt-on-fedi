@@ -28,7 +28,7 @@ import {
 } from "./databaseD1";
 import { sanitizeHtml } from "./sanitize";
 
-const SERVER_DOMAIN = process.env.SERVER_DOMAIN;
+const SERVER_DOMAIN = process.env.NEXT_PUBLIC_SERVER_DOMAIN;
 // The instance actor is required for object lookups for some Mastodon servers
 // More info: https://seb.jambor.dev/posts/understanding-activitypub-part-4-threads/#the-instance-actor
 export const INSTANCE_ACTOR = SERVER_DOMAIN ?? "username";

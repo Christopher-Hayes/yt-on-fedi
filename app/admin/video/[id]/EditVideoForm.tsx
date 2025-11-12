@@ -12,7 +12,7 @@ import {
   unpublishPost,
 } from "@/util/videoActions";
 
-const VideoPlayer = dynamic(() => import("@/app/watch/[id]/VideoPlayer"), {
+const VideoPlayer = dynamic(() => import("@/components/videoPlayer"), {
   ssr: false,
 });
 import {
