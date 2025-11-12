@@ -46,6 +46,13 @@ const nextConfig: NextConfig = {
       };
     }
 
+    // Ignore optional native dependency that rdf-canonize tries to load
+    // It falls back gracefully to JavaScript implementation if not available
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "rdf-canonize-native": false,
+    };
+
     return config;
   },
 };
