@@ -312,9 +312,11 @@ export async function downloadVideo(
     }
 
     // Download video with optimal settings for web playback
+    // Limit to 1080p to balance quality and file size
     const downloadOptions = {
       output: outputPath,
-      format: "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+      format:
+        "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4][height<=1080]/best",
       mergeOutputFormat: "mp4",
       noCheckCertificates: true,
       noWarnings: true,
@@ -428,12 +430,29 @@ export async function downloadVideo(
     await videoQueries.updateProgress.run(90, videoId);
     console.log(`✅ Subtitles processed`);
 
-    // Create MP4 download for Mastodon compatibility (10% of progress)
-    console.log("📦 Creating MP4 download for federated posts...");
-    const { createMp4Download } = await import("./cloudflareStream");
-    const mp4Url = await createMp4Download(cloudflareMetadata.uid);
+    // Check file size before creating MP4 download
+    // Only create MP4 download if video is under 100 MB (for Mastodon compatibility)
+    const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB in bytes
+    const fileSize = fs.statSync(outputPath).size;
+    const fileSizeMB = Math.round(fileSize / 1024 / 1024);
+
+    let mp4Url: string | null = null;
+
+    if (fileSize < MAX_VIDEO_SIZE) {
+      // Create MP4 download for Mastodon compatibility (10% of progress)
+      console.log(
+        `📦 Creating MP4 download for federated posts (${fileSizeMB} MB)...`,
+      );
+      const { createMp4Download } = await import("./cloudflareStream");
+      mp4Url = await createMp4Download(cloudflareMetadata.uid);
+      console.log(`✅ MP4 download available at: ${mp4Url}`);
+    } else {
+      console.log(
+        `⏭️  Skipping MP4 download creation - video too large for Mastodon (${fileSizeMB} MB >= 100 MB)`,
+      );
+    }
+
     await videoQueries.updateProgress.run(100, videoId);
-    console.log(`✅ MP4 download available at: ${mp4Url}`);
 
     // Update database with Cloudflare Stream info
     await videoQueries.updateCloudflareInfo.run(
@@ -444,7 +463,7 @@ export async function downloadVideo(
       videoId,
     );
 
-    // Update database with MP4 URL
+    // Update database with MP4 URL (null if video is too large)
     await videoQueries.updateMp4Url.run(mp4Url, videoId);
 
     // Clean up temporary file

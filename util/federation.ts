@@ -151,27 +151,34 @@ if (!globalForFederation.federationInitialized) {
 
     // Use MP4 URL for Mastodon compatibility
     // Mastodon can only play MP4 videos, not HLS streams
-    // Fallback to local file path for legacy videos
-    const videoUrl = post.mp4_url || post.file_path;
+    // Note: If mp4_url is null, it means the video was too large (>=100 MB)
+    // and we skipped creating the MP4 download at processing time
+    let isVideoTooLarge = false;
 
-    if (videoUrl) {
-      // If it's a Cloudflare MP4 URL, use it directly. Otherwise, construct local URL
-      const finalUrl = post.mp4_url
-        ? videoUrl
-        : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
-
+    if (post.mp4_url) {
+      // MP4 download exists, attach it
       attachments.push(
         new Document({
-          url: new URL(finalUrl),
+          url: new URL(post.mp4_url),
           mediaType: "video/mp4",
           name: post.title,
         }),
       );
+    } else {
+      // No MP4 URL means video was too large for Mastodon
+      isVideoTooLarge = true;
     }
 
     // Add link to web player at the end of the content
     const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
-    const contentWithLink = `<p>${post.content}</p><p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
+    let contentWithLink = `<p>${post.content}</p>`;
+
+    // If video is too large, add a note about it
+    if (isVideoTooLarge) {
+      contentWithLink += "<p>Video too large to attach to toot.</p>";
+    }
+
+    contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
 
     // Create the Note object for the post
     return new Note({
@@ -228,64 +235,27 @@ if (!globalForFederation.federationInitialized) {
         Post & DbVideo
       >;
 
-      const items = publishedPosts.map((post) => {
-        // Convert published_at string to Temporal.Instant
-        // Use current time if published_at is not set
-        const publishedInstant = post.published_at
-          ? Temporal.Instant.from(new Date(post.published_at).toISOString())
-          : Temporal.Now.instant();
+      // Build items using async map
+      const items = await Promise.all(
+        publishedPosts.map(async (post) => {
+          // Use the helper function to build the note
+          const note = await buildNoteForPost(ctx, post, user);
 
-        // Prepare attachments array
-        const attachments: Document[] = [];
+          // Convert published_at string to Temporal.Instant
+          const publishedInstant = post.published_at
+            ? Temporal.Instant.from(new Date(post.published_at).toISOString())
+            : Temporal.Now.instant();
 
-        // Use MP4 URL for Mastodon compatibility
-        // Mastodon can only play MP4 videos, not HLS streams
-        // Fallback to local file path for legacy videos
-        const videoUrl = post.mp4_url || post.file_path;
-
-        if (videoUrl) {
-          // If it's a Cloudflare MP4 URL, use it directly. Otherwise, construct local URL
-          const finalUrl = post.mp4_url
-            ? videoUrl
-            : `https://${SERVER_DOMAIN}/api/video/${post.video_id}`;
-
-          attachments.push(
-            new Document({
-              url: new URL(finalUrl),
-              mediaType: "video/mp4",
-              name: post.title,
-            }),
-          );
-        }
-
-        // Add link to web player at the end of the content
-        const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
-        const contentWithLink = `<p>${post.content}</p><p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
-
-        // Create the Note object for the post
-        const note = new Note({
-          id: new URL(post.ap_id),
-          url: new URL(post.ap_url),
-          content: contentWithLink,
-          published: publishedInstant,
-          attachments: attachments.length > 0 ? attachments : undefined,
-          to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-          // Add replies collection so other servers know where to send replies
-          replies: new Collection({
-            id: new URL(`${post.ap_id}/replies`),
-            totalItems: 0, // We'll update this when we have actual replies
-          }),
-        });
-
-        // Wrap in Create activity
-        return new Create({
-          id: new URL(`${post.ap_id}/activity`),
-          actor: ctx.getActorUri(identifier),
-          object: note,
-          published: publishedInstant,
-          to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-        });
-      });
+          // Wrap in Create activity
+          return new Create({
+            id: new URL(`${post.ap_id}/activity`),
+            actor: ctx.getActorUri(identifier),
+            object: note,
+            published: publishedInstant,
+            to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+          });
+        }),
+      );
 
       return { items };
     },
