@@ -280,6 +280,9 @@ if (!globalForFederation.federationInitialized) {
   // Inbox handler to process incoming activities
   federation
     .setInboxListeners("/users/{identifier}/inbox", "/inbox")
+    // Explicitly set idempotency to "per-inbox" to prepare for Fedify 2.0
+    // This ensures activities are processed once per inbox, not globally
+    .withIdempotency("per-inbox")
     .on(Follow, async (ctx, follow) => {
       // Only handle follows for our actual user, not the instance actor
       const user = (await userQueries.get.get()) as User | undefined;
