@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import {
   videoQueries,
   postQueries,
@@ -196,6 +197,23 @@ export default async function VideoPage({ params }: Props) {
         {/* Comments section */}
         <CommentSection videoId={videoId} />
       </div>
+      <footer className="mt-8 py-8 px-4 flex items-center justify-center">
+        <a
+          className="opacity-50 text-muted-foreground flex items-center gap-2 hover:underline hover:underline-offset-4 focus:underline focus:underline-offset-4 hover:text-fg focus:text-fg"
+          href="https://codeberg.org/chris-hayes/yt-on-fedi"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Image
+            aria-hidden
+            src="/code.svg"
+            alt="Source code icon"
+            width={16}
+            height={16}
+          />
+          <span className="text-xs font-mono">source</span>
+        </a>
+      </footer>
     </div>
   );
 }
