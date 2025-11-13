@@ -2,6 +2,21 @@
 
 A single-user ActivityPub server for federating YouTube videos. Downloads videos via yt-dlp, hosts them on Cloudflare Stream, and federates posts across the fediverse.
 
+## Screenshots
+
+Video player:
+![Screenshot of video player.](./screenshots/screenshot-player.webp)
+Fediverse comments:
+![Screenshot of comment section showing a reply from the fediverse and instructions for how to comment.](./screenshots/screenshot-comments.webp)
+Admin dashboard:
+![Screenshot of admin dashboard for managing video posts.](./screenshots/screenshot-admin.webp)
+Admin profile settings:
+![Screenshot of admin profile settings for updating the user's name, bio and avatar.](./screenshots/screenshot-admin-profile.webp)
+The federated post showing on Mastodon:
+![Screenshot of mastodon showing the post.](./screenshots/screenshot-mastodon.webp)
+
+The screenshot above shows the video embedded in the Mastodon post, so users do not need to leave Mastodon to watch the video. However, due to Mastodon's video size limits, bigger videos will not be embedded.
+
 ## Stack
 
 - **Next.js 15** (App Router), **React 19**, **TypeScript**, **Tailwind CSS**
@@ -10,9 +25,11 @@ A single-user ActivityPub server for federating YouTube videos. Downloads videos
 - **Cloudflare D1** - SQLite database
 - **Cloudflare R2** - Static asset storage
 - **yt-dlp** - YouTube video downloads
-- **Vidstack** - Video player with HLS/DASH
+- **Vidstack** - Video player with HLS/DASH (web player only).
 - **NextAuth v5** - Admin authentication
-- **Mastodon OAuth** - Federated comments
+- **Mastodon OAuth** - Comment from the web player using Mastodon account.
+
+Cloudflare stream allows for an MP4 download URL for embedding the video in toots. Mastodon does not yet support HLS/DASH streaming.
 
 ## Features
 
