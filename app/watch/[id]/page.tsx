@@ -132,20 +132,41 @@ export default async function VideoPage({ params }: Props) {
         {/* Title and Date row */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
           <h1 className="text-2xl md:text-3xl font-bold flex-1">
-            {video.title}
+            <a
+              href={video.youtube_url ?? "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              {video.title}
+            </a>
           </h1>
         </div>
 
         {/* YouTube Uploader/Channel Info */}
         <div className="flex items-center gap-3 mb-6 pb-6">
-          <ChannelAvatar
-            channelAvatarUrl={video.channel_avatar_url}
-            uploaderName={video.uploader}
-            channelName={video.channel}
-          />
+          <a
+            href={video.channel_url ?? "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline"
+          >
+            <ChannelAvatar
+              channelAvatarUrl={video.channel_avatar_url}
+              uploaderName={video.uploader}
+              channelName={video.channel}
+            />
+          </a>
           <div>
             <div className="font-semibold text-base">
-              {video.uploader || video.channel || "YouTube Channel"}
+              <a
+                href={video.channel_url ?? "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline"
+              >
+                {video.uploader || video.channel || "YouTube Channel"}
+              </a>
             </div>
             <div className="text-sm text-muted-foreground">YouTube Creator</div>
           </div>
