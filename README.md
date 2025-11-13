@@ -1,18 +1,16 @@
 # YouTube on Fediverse
 
-A single-user ActivityPub server for federating YouTube videos. Downloads videos via yt-dlp, hosts them on Cloudflare Stream, and federates posts across the fediverse.
+A single-user ActivityPub server for federating YouTube videos. Downloads videos via [yt-dlp](https://github.com/yt-dlp/yt-dlp), hosts them on [Cloudflare Stream](https://www.cloudflare.com/developer-platform/products/cloudflare-stream/), and federates posts across the fediverse.
 
 **Note:**
 
-- This is not like Invidious, which forwards video chunks from YouTube.
+- This is not like [Invidious](https://invidious.io/), which forwards video chunks from YouTube.
 - Video streaming/hosting is not through YouTube, but by re-hosting videos on Cloudflare Stream.
-- This does not automatically mirror all YouTube content, only videos you manually add via the admin dashboard.
+- This does not automatically mirror all YouTube content, only videos you individually add in the admin dashboard.
 
-For those reasons, this is only meant as a personal server for federating your favorite YouTube videos.
+❌ Video mirroring based on YouTube subscriptions, and multi-user support are not goals on this project. Due to high video hosting costs, this project is not intended to replace Invidious or YouTube.
 
-Video mirroring based on YouTube subscriptions, and multi-user support are not goals on this project. Due to high video hosting costs, this project is not intended to replace Invidious or YouTube.
-
-It's only designed to allow you to share YouTube videos on the fediverse without linking to YouTube.
+❤️ This project is only meant as a personal server for sharing your favorite YouTube videos on the fediverse.
 
 ## Screenshots
 
@@ -31,26 +29,24 @@ The screenshot above shows the video embedded in the Mastodon post, so users do 
 
 ## Stack
 
-- **Next.js 15** (App Router), **React 19**, **TypeScript**, **Tailwind CSS**
-- **Fedify** - ActivityPub federation
-- **Cloudflare Stream** - Video hosting and streaming
-- **Cloudflare D1** - SQLite database
-- **Cloudflare R2** - Static asset storage
-- **yt-dlp** - YouTube video downloads
-- **Vidstack** - Video player with HLS/DASH (web player only).
-- **NextAuth v5** - Admin authentication
-- **Mastodon OAuth** - Comment from the web player using Mastodon account.
+- **Federation:**
+  - [Fedify](https://fedify.dev/) - It makes the complexities of ActivityPub much easier to manage.
+- **Web Server:**
+  - [Next.js](https://nextjs.org/) with [ShadCN](https://www.shadcn.io/) components and [Tailwind CSS](https://tailwindcss.com/) - which together make building a complex web app fast and easy.
+- **Database:**
+  - [Cloudflare D1 (SQLite)](https://developers.cloudflare.com/d1/) - SQLite chosen for simplicity, and D1 just makes hosting easier.
+- **Videos:**
+  - [Cloudflare Stream](https://www.cloudflare.com/developer-platform/products/cloudflare-stream/) - Video hosting is pretty complicated and annoying, Stream makes it relatively easy. [Mux](https://mux.com/) is another option, but keeping everything on Cloudflare simplifies things.
+- **Storage:**
+  - [Cloudflare R2](https://www.cloudflare.com/developer-platform/products/r2/) - For static assets like avatars. Not used much though.
+- **YouTube Downloads:**
+  - [yt-dlp](https://github.com/yt-dlp/yt-dlp) - basically the go-to tool for downloading YouTube videos.
+- **Video Player:**
+  - [Vidstack](https://vidstack.io/) - a modern, modular video player.
+- **Authentication:**
+  - [NextAuth v5](https://next-auth.js.org/) - for admin authentication.
 
-Cloudflare stream allows for an MP4 download URL for embedding the video in toots. Mastodon does not yet support HLS/DASH streaming.
-
-## Features
-
-- Admin dashboard for adding YouTube videos
-- Automatic video download, metadata extraction, and Cloudflare Stream upload
-- ActivityPub federation (auto-accept follows, federate posts with Video attachments)
-- Federated comments (view replies, Mastodon OAuth login to post)
-- Chapter markers and subtitle support
-- Rate limiting and HTML sanitization for security
+Cloudflare stream also offers an MP4 download URL for embedding the video in toots. Mastodon does not yet support HLS/DASH streaming.
 
 ## Setup
 
