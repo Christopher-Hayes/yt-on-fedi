@@ -11,8 +11,14 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
-import { Loader2, MessageSquare } from "lucide-react";
-import { getComments } from "@/util/commentActions";
+import {
+  Loader2,
+  MessageSquare,
+  Copy,
+  Check,
+  ExternalLink,
+} from "lucide-react";
+import { getComments, getPostUrl } from "@/util/commentActions";
 
 interface Reply {
   id: number;
@@ -39,13 +45,17 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
   const [error, setError] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
+  const [postUrl, setPostUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // Load comments
+  // Load comments and post URL
   useEffect(() => {
-    const loadInitialComments = async () => {
+    const loadInitialData = async () => {
       await loadComments();
+      const url = await getPostUrl(videoId);
+      setPostUrl(url);
     };
-    loadInitialComments();
+    loadInitialData();
     checkAuthentication();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId]);
@@ -187,6 +197,13 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
     }
   };
 
+  const handleCopyUrl = async () => {
+    if (!postUrl) return;
+    await navigator.clipboard.writeText(postUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -205,30 +222,103 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
   return (
     <div className="mt-8">
       {/* Header and login card in two-column layout on desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 mb-6 items-start">
-        <div>
+      <div className="flex gap-6 mb-6 items-start">
+        <div className="grow">
           <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
             <MessageSquare className="w-6 h-6" />
             Comments from the Fediverse
           </h2>
           <p className="text-sm text-muted-foreground">
-            Join the conversation from anywhere in the fediverse
+            Join the conversation from anywhere on the fediverse.
           </p>
         </div>
 
         {/* Comment form - compact card on the right on desktop */}
-        <div className="bg-secondary/40 rounded-xl p-4 lg:min-w-[400px]">
-          <h3 className="font-semibold mb-1">Join the conversation</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            {isAuthenticated
-              ? "Post a comment using your Mastodon account"
-              : "Log in with your Mastodon account to comment"}
-          </p>
+        <div className="bg-secondary/40 rounded-xl p-4 lg:w-full max-w-[440px]">
+          <h3 className="font-semibold mb-3">Join the conversation</h3>
 
           {!isAuthenticated && !showLoginForm && (
-            <Button onClick={() => setShowLoginForm(true)} className="w-full">
-              Login with Mastodon
-            </Button>
+            <div className="space-y-4">
+              {/* Option 1: Copy URL */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">
+                    1
+                  </span>
+                  <span>
+                    Open in Mastodon{" "}
+                    <span className="text-muted-foreground font-light">
+                      (or any fediverse client)
+                    </span>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground ml-8">
+                  Copy this URL and paste it into Mastodon search to interact.
+                </p>
+                {postUrl ? (
+                  <div className="ml-8 flex gap-2">
+                    <div className="flex-1 relative group">
+                      <Input
+                        value={postUrl}
+                        readOnly
+                        className="pr-10 font-mono text-xs cursor-pointer"
+                        onClick={handleCopyUrl}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyUrl}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-secondary rounded"
+                      >
+                        {copied ? (
+                          <Check className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ml-8 text-xs text-muted-foreground">
+                    Loading URL...
+                  </div>
+                )}
+              </div>
+
+              {/* Divider */}
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-border" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-secondary px-1.5 pt-1 pb-0.5 rounded tracking-wider text-muted-foreground">
+                    or
+                  </span>
+                </div>
+              </div>
+
+              {/* Option 2: Login */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">
+                    2
+                  </span>
+                  <span>Comment directly</span>
+                </div>
+                <p className="text-xs text-muted-foreground ml-8">
+                  Log in with your Mastodon account to comment from here.
+                </p>
+                <div className="ml-8">
+                  <Button
+                    onClick={() => setShowLoginForm(true)}
+                    variant="outline"
+                    className="w-full"
+                  >
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Login with Mastodon
+                  </Button>
+                </div>
+              </div>
+            </div>
           )}
 
           {!isAuthenticated && showLoginForm && (
@@ -341,7 +431,7 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       ) : replies.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground border border-secondary/50 rounded-xl">
           <MessageSquare className="w-12 h-12 mx-auto mb-3 opacity-50" />
-          <p>No comments yet. Be the first to comment!</p>
+          <p>All is quiet on the fediverse.</p>
         </div>
       ) : (
         <div className="space-y-4">

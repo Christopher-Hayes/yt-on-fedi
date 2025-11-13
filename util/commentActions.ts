@@ -37,3 +37,18 @@ export async function getComments(videoId: number): Promise<Reply[]> {
     throw new Error(errorMessage);
   }
 }
+
+/**
+ * Get the ActivityPub URL for a video's post
+ */
+export async function getPostUrl(videoId: number): Promise<string | null> {
+  try {
+    const post = (await postQueries.getByVideoId.get(videoId)) as
+      | Post
+      | undefined;
+    return post?.ap_id || null;
+  } catch (error) {
+    console.error("Error fetching post URL:", error);
+    return null;
+  }
+}
