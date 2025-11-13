@@ -248,7 +248,7 @@ export default function VideoPlayer({
             )}
           </MediaProvider>
 
-          <Captions className="vds-captions w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg" />
+          <Captions className="vds-captions px-4 w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg lg:text-3xl" />
 
           <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
             {/* Top-right Remote Playback buttons */}
