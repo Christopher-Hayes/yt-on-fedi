@@ -2,6 +2,18 @@
 
 A single-user ActivityPub server for federating YouTube videos. Downloads videos via yt-dlp, hosts them on Cloudflare Stream, and federates posts across the fediverse.
 
+**Note:**
+
+- This is not like Invidious, which forwards video chunks from YouTube.
+- Video streaming/hosting is not through YouTube, but by re-hosting videos on Cloudflare Stream.
+- This does not automatically mirror all YouTube content, only videos you manually add via the admin dashboard.
+
+For those reasons, this is only meant as a personal server for federating your favorite YouTube videos.
+
+Video mirroring based on YouTube subscriptions, and multi-user support are not goals on this project. Due to high video hosting costs, this project is not intended to replace Invidious or YouTube.
+
+It's only designed to allow you to share YouTube videos on the fediverse without linking to YouTube.
+
 ## Screenshots
 
 Video player:
