@@ -144,7 +144,7 @@ export default async function VideoPage({ params }: Props) {
         </div>
 
         {/* YouTube Uploader/Channel Info */}
-        <div className="flex items-center gap-3 mb-6 pb-6">
+        <div className="flex items-center gap-3 mb-8">
           <a
             href={video.channel_url ?? "#"}
             target="_blank"
@@ -174,11 +174,22 @@ export default async function VideoPage({ params }: Props) {
 
         {/* Video Description */}
         {video.description && (
-          <div className="mb-6">
+          <div className="mb-6 flex flex-wrap-reverse md:flex-nowrap gap-4 md:gap-12">
             <CollapsibleDescription
               description={video.description}
-              uploadDate={formatUploadDate(video.upload_date)}
+              className="grow w-full max-w-screen-md"
             />
+            {/* small stats block */}
+            <div className="shrink-0 text-sm text-muted-foreground mt-2">
+              <div>
+                {video.upload_date && (
+                  <span className="block text-sm text-muted-foreground mt-2">
+                    <span className="opacity-70">Uploaded to YouTube on</span>{" "}
+                    {formatUploadDate(video.upload_date)}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
