@@ -178,7 +178,7 @@ if (!globalForFederation.federationInitialized) {
       contentWithLink += "<p>Video too large to attach to toot.</p>";
     }
 
-    contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Web player</a></p>`;
+    contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a> - <a href="${post.youtube_url}" target="_blank" rel="nofollow noopener">YouTube link</a></p>`;
 
     // Create the Note object for the post
     return new Note({
