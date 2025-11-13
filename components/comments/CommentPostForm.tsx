@@ -75,6 +75,9 @@ export default function CommentPostForm({
         onChange={(e) => setCommentText(e.target.value)}
         rows={4}
       />
+      <p className="text-xs text-muted-foreground">
+        Comments are posted to the fediverse via your Mastodon account.
+      </p>
       <div className="flex gap-2">
         <Button
           onClick={handlePostComment}
@@ -82,7 +85,7 @@ export default function CommentPostForm({
           className="flex-1"
         >
           {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Post Comment
+          Comment with Mastodon
         </Button>
         <Button variant="outline" onClick={handleLogout}>
           Logout
