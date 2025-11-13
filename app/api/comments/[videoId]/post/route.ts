@@ -159,6 +159,14 @@ export async function POST(
       statusBody.in_reply_to_id = mastodonStatusId;
     }
 
+    console.log("📤 [COMMENT] Posting comment to Mastodon...");
+    console.log(
+      "📤 [COMMENT] In reply to Mastodon ID:",
+      mastodonStatusId || "none (standalone)",
+    );
+    console.log("📤 [COMMENT] Post AP ID:", post.ap_id);
+    console.log("📤 [COMMENT] Post AP URL:", post.ap_url);
+
     // Post the comment to Mastodon as a reply
     const statusResponse = await fetch(`${instanceUrl}/api/v1/statuses`, {
       method: "POST",
@@ -171,7 +179,7 @@ export async function POST(
 
     if (!statusResponse.ok) {
       const errorText = await statusResponse.text();
-      console.error("Failed to post comment:", errorText);
+      console.error("❌ [COMMENT] Failed to post comment:", errorText);
       return NextResponse.json(
         { error: "Failed to post comment to Mastodon" },
         { status: 500 },
@@ -179,6 +187,11 @@ export async function POST(
     }
 
     const statusData = await statusResponse.json();
+
+    console.log("✅ [COMMENT] Posted comment successfully");
+    console.log("✅ [COMMENT] Comment URL:", statusData.url);
+    console.log("✅ [COMMENT] Comment ID:", statusData.id);
+    console.log("✅ [COMMENT] Is threaded reply:", !!mastodonStatusId);
 
     return NextResponse.json({
       success: true,

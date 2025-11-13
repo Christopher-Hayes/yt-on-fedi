@@ -25,6 +25,8 @@ import {
   type User,
   type Post,
   type Video as DbVideo,
+  type Follower,
+  type Reply,
 } from "./databaseD1";
 import { sanitizeHtml } from "./sanitize";
 
@@ -59,6 +61,22 @@ export const context = federation.createContext(new URL(ORIGIN));
 // Only initialize federation setup once
 if (!globalForFederation.federationInitialized) {
   globalForFederation.federationInitialized = true;
+
+  // Set up NodeInfo (required for proper federation and WebFinger)
+  federation.setNodeInfoDispatcher("/nodeinfo/2.1", async () => {
+    return {
+      software: {
+        name: "yt-on-fedi",
+        version: { major: 1, minor: 0, patch: 0 },
+      },
+      protocols: ["activitypub"],
+      usage: {
+        users: { total: 1 }, // Single-user server
+        localPosts: 0,
+        localComments: 0,
+      },
+    };
+  });
 
   // Allow the remote server to fetch this server's instance actor
   federation
@@ -189,6 +207,8 @@ if (!globalForFederation.federationInitialized) {
       published: publishedInstant,
       attachments: attachments.length > 0 ? attachments : undefined,
       to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+      // Add the actor to cc so replies are delivered to our inbox
+      cc: ctx.getActorUri(user.username),
       // Add replies collection so other servers know where to send replies
       replies: new Collection({
         id: new URL(`${post.ap_id}/replies`),
@@ -278,6 +298,9 @@ if (!globalForFederation.federationInitialized) {
   );
 
   // Inbox handler to process incoming activities
+  console.log(
+    "🔧 [FEDERATION] Setting up inbox listeners at /users/{identifier}/inbox and /inbox",
+  );
   federation
     .setInboxListeners("/users/{identifier}/inbox", "/inbox")
     // Explicitly set idempotency to "per-inbox" to prepare for Fedify 2.0
@@ -297,10 +320,8 @@ if (!globalForFederation.federationInitialized) {
         return;
       }
 
-      // Get the follower's actor information with documentLoader
-      const followerActor = await follow.getActor({
-        documentLoader: ctx.documentLoader,
-      });
+      // Get the follower's actor information using the full context
+      const followerActor = await follow.getActor(ctx);
       if (!followerActor) {
         console.error("Could not retrieve follower actor");
         return;
@@ -343,45 +364,67 @@ if (!globalForFederation.federationInitialized) {
     .on(Create, async (ctx, create) => {
       // Handle Create activities (replies/comments)
       try {
-        // Pass documentLoader to get the object
-        const object = await create.getObject({
-          documentLoader: ctx.documentLoader,
-        });
+        console.log("📥 [INBOX] Received Create activity");
+        console.log(
+          "📥 [INBOX] Create activity ID:",
+          create.id?.href || "no ID",
+        );
+        console.log(
+          "📥 [INBOX] Create actor:",
+          create.actorId?.href || "no actor",
+        );
+
+        // Pass the entire context to get the object (not just documentLoader)
+        const object = await create.getObject(ctx);
+
+        console.log(
+          "📥 [INBOX] Object type:",
+          object?.constructor?.name || "unknown",
+        );
 
         // Check if it's a Note (typical for replies)
         if (!(object instanceof Note)) {
-          console.log("Create activity object is not a Note, skipping");
+          console.log(
+            "📥 [INBOX] Create activity object is not a Note, skipping",
+          );
           return;
         }
 
         const note = object;
+        console.log("📥 [INBOX] Note ID:", note.id?.href || "no ID");
 
         // Get inReplyTo - Fedify exposes this properly on Note objects
         const inReplyToId = note.replyTargetId;
+        console.log(
+          "📥 [INBOX] InReplyTo ID:",
+          inReplyToId?.href || "none (not a reply)",
+        );
 
         if (!inReplyToId) {
-          console.log("Note is not a reply, skipping");
+          console.log("📥 [INBOX] Note is not a reply, skipping");
           return;
         }
 
         const inReplyToUrl = inReplyToId.href;
-        console.log(`Received reply to: ${inReplyToUrl}`);
+        console.log(`📥 [INBOX] Received reply to: ${inReplyToUrl}`);
 
         // Check if this is a reply to one of our posts
         const post = (await postQueries.getByApId.get(inReplyToUrl)) as
           | Post
           | undefined;
         if (!post) {
-          console.log(`Reply not for our post: ${inReplyToUrl}`);
+          console.log(
+            `📥 [INBOX] Reply not for our post: ${inReplyToUrl} (not found in database)`,
+          );
           return;
         }
 
-        // Get actor information with documentLoader
-        const actor = await note.getAttribution({
-          documentLoader: ctx.documentLoader,
-        });
+        console.log(`📥 [INBOX] Reply is for our post ID: ${post.id}`);
+
+        // Get actor information using the full context
+        const actor = await note.getAttribution(ctx);
         if (!actor || !(actor instanceof Person)) {
-          console.error("Could not retrieve actor for reply");
+          console.error("📥 [INBOX] Could not retrieve actor for reply");
           return;
         }
 
@@ -394,10 +437,10 @@ if (!globalForFederation.federationInitialized) {
         const actorUsername = (actor.preferredUsername || "unknown").toString();
         const actorDisplayName = actor.name?.toString() || actorUsername;
 
-        // Get avatar from icon property with documentLoader
-        const iconObj = await actor.getIcon({
-          documentLoader: ctx.documentLoader,
-        });
+        console.log(`📥 [INBOX] Actor: ${actorUsername} (${actorId})`);
+
+        // Get avatar from icon property using the full context
+        const iconObj = await actor.getIcon(ctx);
         let actorAvatarUrl: string | null = null;
         if (iconObj) {
           const iconUrl = iconObj.url;
@@ -416,12 +459,18 @@ if (!globalForFederation.federationInitialized) {
           note.published?.toString() || new Date().toISOString();
 
         if (!actorId || !noteId || !actorUrl) {
-          console.error("Reply missing required fields");
+          console.error("📥 [INBOX] Reply missing required fields:", {
+            actorId,
+            noteId,
+            actorUrl,
+          });
           return;
         }
 
+        console.log("📥 [INBOX] Attempting to store reply in database...");
+
         // Store the reply in the database
-        await replyQueries.create.run(
+        const result = await replyQueries.create.run(
           post.id,
           noteId,
           actorId,
@@ -433,16 +482,24 @@ if (!globalForFederation.federationInitialized) {
           published,
         );
 
-        console.log(`✅ Stored reply from ${actorUsername} to post ${post.id}`);
+        console.log(
+          `✅ [INBOX] Stored reply from ${actorUsername} to post ${post.id} (changes: ${result.changes})`,
+        );
 
         // Revalidate the video page to show the new comment
         // We need to import this at the top of the file
         const { revalidatePath } = await import("next/cache");
         const videoId = (post as unknown as { video_id: number }).video_id;
         revalidatePath(`/watch/${videoId}`);
-        console.log(`🔄 Revalidated /watch/${videoId} to show new comment`);
+        console.log(
+          `🔄 [INBOX] Revalidated /watch/${videoId} to show new comment`,
+        );
       } catch (error) {
-        console.error("Error handling Create activity:", error);
+        console.error("❌ [INBOX] Error handling Create activity:", error);
+        if (error instanceof Error) {
+          console.error("❌ [INBOX] Error message:", error.message);
+          console.error("❌ [INBOX] Error stack:", error.stack);
+        }
       }
     })
     .on(Undo, async (ctx, undo) => {

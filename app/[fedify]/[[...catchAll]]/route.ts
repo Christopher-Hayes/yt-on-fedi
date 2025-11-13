@@ -37,12 +37,33 @@ function integrateFederation<TContextData>(
     const forwardedRequest = await getXForwardedRequest(request);
     const contextData = await contextDataFactory(forwardedRequest);
 
-    return await federation.fetch(forwardedRequest, {
+    // Log all ActivityPub requests
+    const url = new URL(forwardedRequest.url);
+    const accept = forwardedRequest.headers.get("accept") || "";
+    const isActivityPub =
+      accept.includes("application/activity+json") ||
+      accept.includes("application/ld+json");
+
+    console.log(
+      `🌐 [FEDERATION ROUTE] ${forwardedRequest.method} ${url.pathname}`,
+    );
+
+    if (isActivityPub || url.pathname.includes("/inbox")) {
+      console.log(`🌐 [FEDERATION] ${forwardedRequest.method} ${url.pathname}`);
+      console.log(`🌐 [FEDERATION] Accept: ${accept}`);
+      console.log(
+        `🌐 [FEDERATION] User-Agent: ${forwardedRequest.headers.get("user-agent") || "none"}`,
+      );
+    }
+
+    const response = await federation.fetch(forwardedRequest, {
       contextData,
       onNotFound: () => {
+        console.log(`❌ [FEDERATION] Not found: ${url.pathname}`);
         return new Response("Not found", { status: 404 }); // unused
       },
       onNotAcceptable: () => {
+        console.log(`❌ [FEDERATION] Not acceptable: ${url.pathname}`);
         return new Response("Not acceptable", {
           status: 406,
           headers: {
@@ -52,6 +73,9 @@ function integrateFederation<TContextData>(
         });
       },
     });
+
+    console.log(`🌐 [FEDERATION ROUTE] Response status: ${response.status}`);
+    return response;
   };
 }
 
