@@ -5,7 +5,6 @@ import {
   Document,
   Endpoints,
   Follow,
-  Image,
   Note,
   Person,
   Undo,
@@ -123,13 +122,8 @@ if (!globalForFederation.federationInitialized) {
         endpoints: new Endpoints({
           sharedInbox: context.getInboxUri(),
         }),
-        // Add icon (avatar) if available
-        icon: user.avatar_url
-          ? new Image({
-              url: new URL(user.avatar_url),
-              mediaType: "image/jpeg", // Most avatars are JPEG, this is a safe default
-            })
-          : undefined,
+        // Add icon (avatar) if available - pass URL directly for better compatibility
+        icon: user.avatar_url ? new URL(user.avatar_url) : undefined,
         publicKey,
         assertionMethods: keyPairs.map((keyPair) => keyPair.multikey),
       });
