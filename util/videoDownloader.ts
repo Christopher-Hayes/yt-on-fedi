@@ -33,6 +33,21 @@ interface YouTubeInfo {
   channel_id?: string;
   channel_url?: string;
   upload_date?: string;
+  width?: number;
+  height?: number;
+  fps?: number;
+  vcodec?: string;
+  acodec?: string;
+  format?: string;
+  format_note?: string;
+  view_count?: number;
+  like_count?: number;
+  comment_count?: number;
+  tags?: string[];
+  categories?: string[];
+  language?: string;
+  age_limit?: number;
+  license?: string;
   chapters?: Array<{
     title: string;
     start_time: number;
@@ -104,6 +119,20 @@ export async function fetchVideoMetadata(youtubeUrl: string) {
       channelId: info.channel_id || null,
       channelUrl: info.channel_url || null,
       uploadDate: info.upload_date || null,
+      width: info.width || null,
+      height: info.height || null,
+      fps: info.fps || null,
+      vcodec: info.vcodec || null,
+      acodec: info.acodec || null,
+      formatNote: info.format_note || null,
+      viewCount: info.view_count || null,
+      likeCount: info.like_count || null,
+      commentCount: info.comment_count || null,
+      tags: info.tags ? JSON.stringify(info.tags) : null,
+      categories: info.categories ? JSON.stringify(info.categories) : null,
+      language: info.language || null,
+      ageLimit: info.age_limit || null,
+      license: info.license || null,
       chapters: info.chapters || null,
     };
   } catch (error) {
@@ -466,6 +495,10 @@ export async function downloadVideo(
     // Update database with MP4 URL (null if video is too large)
     await videoQueries.updateMp4Url.run(mp4Url, videoId);
 
+    // Update database with file size
+    await videoQueries.updateFileSize.run(fileSize, videoId);
+    console.log(`✅ Stored file size: ${fileSizeMB} MB`);
+
     // Clean up temporary file
     if (fs.existsSync(outputPath)) {
       fs.unlinkSync(outputPath);
@@ -512,7 +545,7 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
     }
 
     // Update video with metadata
-    await videoQueries.updateMetadata.run(
+    const params = [
       metadata.title,
       metadata.description,
       metadata.thumbnail,
@@ -523,8 +556,24 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
       metadata.channelUrl,
       channelAvatarUrl,
       metadata.uploadDate,
+      metadata.width,
+      metadata.height,
+      metadata.fps,
+      metadata.vcodec,
+      metadata.acodec,
+      metadata.formatNote,
+      metadata.viewCount,
+      metadata.likeCount,
+      metadata.commentCount,
+      metadata.tags,
+      metadata.categories,
+      metadata.language,
+      metadata.ageLimit,
+      metadata.license,
       videoId,
-    );
+    ];
+    console.log(`Updating metadata with ${params.length} parameters`);
+    await videoQueries.updateMetadata.run(...params);
 
     // Save chapters if available
     if (metadata.chapters) {

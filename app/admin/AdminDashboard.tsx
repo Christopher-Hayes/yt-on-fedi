@@ -46,6 +46,18 @@ export default function AdminDashboard() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  function formatFileSize(bytes: number | null): string {
+    if (!bytes) return "Unknown size";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let size = bytes;
+    let unitIndex = 0;
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex++;
+    }
+    return `${size.toFixed(2)} ${units[unitIndex]}`;
+  }
+
   useEffect(() => {
     fetchVideos();
   }, []);
@@ -252,8 +264,8 @@ export default function AdminDashboard() {
                     )}
                     <CardContent className="p-0">
                       <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] gap-4">
-                        {video.thumbnail_url && (
-                          <div className="w-full h-28 sm:h-32 lg:h-full relative overflow-hidden bg-secondary">
+                        <div className="w-full h-28 sm:h-32 lg:h-full relative overflow-hidden bg-secondary">
+                          {video.thumbnail_url && (
                             <Image
                               src={video.thumbnail_url}
                               alt={video.title}
@@ -261,8 +273,8 @@ export default function AdminDashboard() {
                               fill
                               sizes="(max-width: 640px) 100vw, 200px"
                             />
-                          </div>
-                        )}
+                          )}
+                        </div>
                         <div className="flex-1 flex flex-col p-4">
                           <div className="grow flex items-start justify-between gap-2 mb-2">
                             <div className="flex-1 min-w-0">
@@ -270,8 +282,19 @@ export default function AdminDashboard() {
                                 {video.title}
                               </h3>
                               <p className="text-sm text-muted-foreground break-all">
-                                {video.youtube_url}
+                                <span>{video.youtube_url}</span>
                               </p>
+                              {video.file_size && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {formatFileSize(video.file_size)}
+                                  {video.file_size > 200_000_000 && (
+                                    <span className="ml-2">
+                                      Too large to embed on Mastodon, only video
+                                      link is shared. (Max: 200 MB)
+                                    </span>
+                                  )}
+                                </p>
+                              )}
                               {video.status === "downloading" &&
                                 video.download_progress != null && (
                                   <p className="text-xs text-primary font-medium mt-1">
@@ -353,11 +376,38 @@ export default function AdminDashboard() {
                             </Badge>
                           </div>
 
-                          {video.description && (
-                            <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
-                              {video.description}
-                            </p>
-                          )}
+                          {video.tags &&
+                            (() => {
+                              try {
+                                const tags = JSON.parse(video.tags);
+                                if (Array.isArray(tags) && tags.length > 0) {
+                                  return (
+                                    <div className="flex flex-wrap gap-1 mb-2">
+                                      {tags.slice(0, 5).map((tag, idx) => (
+                                        <Badge
+                                          key={idx}
+                                          variant="secondary"
+                                          className="text-xs"
+                                        >
+                                          #{tag}
+                                        </Badge>
+                                      ))}
+                                      {tags.length > 5 && (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs"
+                                        >
+                                          +{tags.length - 5} more
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  );
+                                }
+                              } catch {
+                                // Invalid JSON, ignore
+                              }
+                              return null;
+                            })()}
 
                           {video.error_message && (
                             <div className="text-sm text-destructive mb-2">
@@ -365,7 +415,7 @@ export default function AdminDashboard() {
                             </div>
                           )}
 
-                          <div className="flex flex-wrap gap-2 mt-3">
+                          <div className="flex flex-wrap items-center gap-2 mt-3">
                             {video.status === "error" && (
                               <Button
                                 onClick={() => handleRetry(video.id)}

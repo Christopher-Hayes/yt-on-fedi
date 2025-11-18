@@ -38,6 +38,20 @@ export interface Video {
   upload_date: string | null;
   file_path: string | null;
   file_size: number | null;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  vcodec: string | null;
+  acodec: string | null;
+  format_note: string | null;
+  view_count: number | null;
+  like_count: number | null;
+  comment_count: number | null;
+  tags: string | null;
+  categories: string | null;
+  language: string | null;
+  age_limit: number | null;
+  license: string | null;
   cloudflare_uid: string | null;
   cloudflare_playback_hls: string | null;
   cloudflare_playback_dash: string | null;
@@ -205,10 +219,25 @@ export async function initDatabase(): Promise<void> {
       upload_date TEXT,
       file_path TEXT,
       file_size INTEGER,
+      width INTEGER,
+      height INTEGER,
+      fps REAL,
+      vcodec TEXT,
+      acodec TEXT,
+      format_note TEXT,
+      view_count INTEGER,
+      like_count INTEGER,
+      comment_count INTEGER,
+      tags TEXT,
+      categories TEXT,
+      language TEXT,
+      age_limit INTEGER,
+      license TEXT,
       cloudflare_uid TEXT,
       cloudflare_playback_hls TEXT,
       cloudflare_playback_dash TEXT,
       cloudflare_thumbnail TEXT,
+      mp4_url TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
       download_progress INTEGER,
       error_message TEXT,
@@ -414,9 +443,39 @@ export const videoQueries = {
     WHERE id = ?
   `),
 
+  updateFileSize: createQueryExecutor(`
+    UPDATE videos 
+    SET file_size = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
   updateMetadata: createQueryExecutor(`
     UPDATE videos 
-    SET title = ?, description = ?, thumbnail_url = ?, duration = ?, uploader = ?, channel = ?, channel_id = ?, channel_url = ?, channel_avatar_url = ?, upload_date = ?, updated_at = datetime('now')
+    SET title = ?, 
+        description = ?, 
+        thumbnail_url = ?, 
+        duration = ?, 
+        uploader = ?, 
+        channel = ?, 
+        channel_id = ?, 
+        channel_url = ?, 
+        channel_avatar_url = ?, 
+        upload_date = ?, 
+        width = ?, 
+        height = ?, 
+        fps = ?, 
+        vcodec = ?, 
+        acodec = ?, 
+        format_note = ?, 
+        view_count = ?, 
+        like_count = ?, 
+        comment_count = ?, 
+        tags = ?, 
+        categories = ?, 
+        language = ?, 
+        age_limit = ?, 
+        license = ?, 
+        updated_at = datetime('now')
     WHERE id = ?
   `),
 
