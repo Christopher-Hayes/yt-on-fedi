@@ -40,7 +40,7 @@ export default function CommentCard({ reply }: CommentCardProps) {
   };
 
   return (
-    <Card>
+    <Card className="bg-secondary/40 border-secondary/40">
       <CardHeader>
         <div className="flex items-start gap-3">
           <Avatar>
