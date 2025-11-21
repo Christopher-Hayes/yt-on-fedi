@@ -313,34 +313,55 @@ export default function AdminDashboard() {
                                         )}
                                         %
                                       </p>
-                                    ) : video.download_progress < 80 ? (
+                                    ) : video.download_progress < 50 ? (
                                       <>
                                         <p className="text-green-600">
                                           ✓ Download complete
                                         </p>
                                         <p className="text-primary">
-                                          Uploading to Cloudflare Stream:{" "}
+                                          Uploading HD video to Cloudflare:{" "}
                                           {Math.round(
                                             ((video.download_progress - 20) /
-                                              60) *
+                                              30) *
                                               100,
                                           )}
                                           %
                                         </p>
                                       </>
-                                    ) : video.download_progress < 90 ? (
+                                    ) : video.download_progress < 70 ? (
                                       <>
                                         <p className="text-green-600">
                                           ✓ Download complete
                                         </p>
                                         <p className="text-green-600">
-                                          ✓ Upload complete
+                                          ✓ HD video uploaded
+                                        </p>
+                                        <p className="text-primary">
+                                          Compressing & uploading embed video:{" "}
+                                          {Math.round(
+                                            ((video.download_progress - 50) /
+                                              20) *
+                                              100,
+                                          )}
+                                          %
+                                        </p>
+                                      </>
+                                    ) : video.download_progress < 85 ? (
+                                      <>
+                                        <p className="text-green-600">
+                                          ✓ Download complete
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ HD video uploaded
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ Embed video uploaded
                                         </p>
                                         <p className="text-primary">
                                           Processing subtitles:{" "}
                                           {Math.round(
-                                            ((video.download_progress - 80) /
-                                              10) *
+                                            ((video.download_progress - 70) /
+                                              15) *
                                               100,
                                           )}
                                           %
@@ -352,16 +373,19 @@ export default function AdminDashboard() {
                                           ✓ Download complete
                                         </p>
                                         <p className="text-green-600">
-                                          ✓ Upload complete
+                                          ✓ HD video uploaded
+                                        </p>
+                                        <p className="text-green-600">
+                                          ✓ Embed video uploaded
                                         </p>
                                         <p className="text-green-600">
                                           ✓ Subtitles processed
                                         </p>
                                         <p className="text-primary">
-                                          Creating MP4 download:{" "}
+                                          Finalizing:{" "}
                                           {Math.round(
-                                            ((video.download_progress - 90) /
-                                              10) *
+                                            ((video.download_progress - 85) /
+                                              15) *
                                               100,
                                           )}
                                           %
