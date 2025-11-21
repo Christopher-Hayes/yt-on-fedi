@@ -79,7 +79,7 @@ export interface CloudflareVideoMetadata {
  * - Chunk size must be divisible by 256 KiB (262,144 bytes)
  *
  * @param filePath - Path to the video file
- * @param metadata - Optional metadata to attach to the video
+ * @param metadata - Optional metadata to attach to the video (supports: name, requiresignedurls, allowedorigins, thumbnailtimestamppct, watermark, scheduleddeletion, maxdurationseconds)
  * @param onProgress - Optional callback for upload progress (0-100)
  * @returns Video UID from Cloudflare Stream
  */

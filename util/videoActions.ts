@@ -248,19 +248,20 @@ export async function deleteVideo(videoId: number) {
     throw new Error("Video not found");
   }
 
-  // Delete from Cloudflare Stream if it exists
+  // Delete from Cloudflare Stream if it exists (both HD and embed versions)
   if (video.cloudflare_uid) {
     try {
-      const { deleteVideo: deleteCloudflareVideo } = await import(
-        "./cloudflareStream"
+      const { deleteVideoFile } = await import("./videoDownloader");
+      await deleteVideoFile(
+        video.cloudflare_uid,
+        video.cloudflare_stream_id_embed,
       );
-      await deleteCloudflareVideo(video.cloudflare_uid);
       console.log(
-        `Deleted video from Cloudflare Stream: ${video.cloudflare_uid}`,
+        `Deleted videos from Cloudflare Stream: ${video.cloudflare_uid}${video.cloudflare_stream_id_embed ? ` and ${video.cloudflare_stream_id_embed}` : ""}`,
       );
     } catch (error) {
       console.error(
-        `Error deleting video from Cloudflare Stream: ${video.cloudflare_uid}`,
+        `Error deleting videos from Cloudflare Stream: ${video.cloudflare_uid}`,
         error,
       );
       // Continue with database deletion even if Cloudflare deletion fails

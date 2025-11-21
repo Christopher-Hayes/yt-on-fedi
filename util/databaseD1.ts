@@ -57,6 +57,8 @@ export interface Video {
   cloudflare_playback_dash: string | null;
   cloudflare_thumbnail: string | null;
   mp4_url: string | null;
+  cloudflare_stream_id_embed: string | null;
+  mp4_url_embed: string | null;
   status: VideoStatus;
   download_progress: number | null;
   error_message: string | null;
@@ -238,6 +240,8 @@ export async function initDatabase(): Promise<void> {
       cloudflare_playback_dash TEXT,
       cloudflare_thumbnail TEXT,
       mp4_url TEXT,
+      cloudflare_stream_id_embed TEXT,
+      mp4_url_embed TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
       download_progress INTEGER,
       error_message TEXT,
@@ -443,6 +447,12 @@ export const videoQueries = {
     WHERE id = ?
   `),
 
+  updateEmbedVideoInfo: createQueryExecutor(`
+    UPDATE videos 
+    SET cloudflare_stream_id_embed = ?, mp4_url_embed = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `),
+
   updateFileSize: createQueryExecutor(`
     UPDATE videos 
     SET file_size = ?, updated_at = datetime('now')
@@ -510,7 +520,8 @@ export const postQueries = {
            v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
            v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
            v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
-           v.cloudflare_thumbnail, v.mp4_url, v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
+           v.cloudflare_thumbnail, v.mp4_url, v.cloudflare_stream_id_embed, v.mp4_url_embed, 
+           v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
     FROM posts p
     JOIN videos v ON p.video_id = v.id
     WHERE p.video_id = ?
@@ -521,7 +532,8 @@ export const postQueries = {
            v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
            v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
            v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
-           v.cloudflare_thumbnail, v.mp4_url, v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
+           v.cloudflare_thumbnail, v.mp4_url, v.cloudflare_stream_id_embed, v.mp4_url_embed, 
+           v.status, v.download_progress, v.error_message, v.created_at as video_created_at, v.updated_at
     FROM posts p
     JOIN videos v ON p.video_id = v.id
     WHERE p.is_published = 1

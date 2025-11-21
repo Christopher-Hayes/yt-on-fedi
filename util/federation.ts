@@ -169,32 +169,29 @@ if (!globalForFederation.federationInitialized) {
     // Prepare attachments array
     const attachments: Document[] = [];
 
-    // Use MP4 URL for Mastodon compatibility
+    // Use 720p embed MP4 URL for Mastodon compatibility (if available)
     // Mastodon can only play MP4 videos, not HLS streams
-    // Note: If mp4_url is null, it means the video was too large (>=100 MB)
-    // and we skipped creating the MP4 download at processing time
-    let isVideoTooLarge = false;
+    // The embed video is compressed and optimized for Mastodon (under 100 MB)
+    let hasVideoAttachment = false;
 
-    if (post.mp4_url) {
-      // MP4 download exists, attach it
+    if (post.mp4_url_embed) {
+      // 720p embed MP4 download exists, attach it
       attachments.push(
         new Document({
-          url: new URL(post.mp4_url),
+          url: new URL(post.mp4_url_embed),
           mediaType: "video/mp4",
           name: post.title,
         }),
       );
-    } else {
-      // No MP4 URL means video was too large for Mastodon
-      isVideoTooLarge = true;
+      hasVideoAttachment = true;
     }
 
     // Add link to web player at the end of the content
     const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
     let contentWithLink = `<p>${post.content}</p>`;
 
-    // If video is too large, add a note about it
-    if (isVideoTooLarge) {
+    // If no video attachment, add a note about it
+    if (!hasVideoAttachment) {
       contentWithLink += "<p>Video too large to attach to toot.</p>";
     }
 

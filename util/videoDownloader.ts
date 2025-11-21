@@ -22,6 +22,9 @@ const ytdlp = youtubedl.create(process.env.YT_DLP_PATH || "yt-dlp");
 // Browser to extract cookies from (chrome, firefox, edge, etc.)
 const COOKIES_BROWSER = process.env.YT_DLP_COOKIES_BROWSER || "firefox";
 
+// Maximum file size for Mastodon video embeds (100 MB)
+const MAX_MASTODON_VIDEO_SIZE = 100 * 1024 * 1024;
+
 interface YouTubeInfo {
   title?: string;
   description?: string;
@@ -63,6 +66,75 @@ if (!fs.existsSync(TEMP_VIDEOS_DIR)) {
 }
 if (!fs.existsSync(SUBTITLES_DIR)) {
   fs.mkdirSync(SUBTITLES_DIR, { recursive: true });
+}
+
+/**
+ * Compress video to 720p using ffmpeg for Mastodon embeds
+ * Only creates the compressed version if the result is under 100 MB
+ *
+ * @param inputPath - Path to the original HD video file
+ * @param outputPath - Path where the compressed 720p video should be saved
+ * @returns Path to the compressed video if successful and under 100 MB, null otherwise
+ */
+async function compressVideoFor720p(
+  inputPath: string,
+  outputPath: string,
+): Promise<string | null> {
+  try {
+    console.log("🔄 Compressing video to 720p for Mastodon embed...");
+
+    const { promisify } = await import("node:util");
+    const { exec } = await import("node:child_process");
+    const execAsync = promisify(exec);
+
+    // Use ffmpeg to compress and resize to 720p
+    // -vf scale=-2:720 - Scale to 720p height, width auto (divisible by 2)
+    // -c:v libx264 - H.264 codec
+    // -preset medium - Balance between encoding speed and compression
+    // -crf 23 - Constant Rate Factor (18-28 range, 23 is default, higher = smaller file)
+    // -c:a aac - AAC audio codec
+    // -b:a 128k - Audio bitrate 128 kbps
+    // -movflags +faststart - Enable streaming (moov atom at start)
+    const ffmpegCommand = `ffmpeg -i "${inputPath}" -vf "scale=-2:720" -c:v libx264 -preset medium -crf 23 -c:a aac -b:a 128k -movflags +faststart "${outputPath}" -y`;
+
+    await execAsync(ffmpegCommand);
+
+    // Check if file exists and get size
+    if (!fs.existsSync(outputPath)) {
+      console.log("❌ Compressed video file not created");
+      return null;
+    }
+
+    const fileSize = fs.statSync(outputPath).size;
+    const fileSizeMB = Math.round(fileSize / 1024 / 1024);
+
+    console.log(`✅ Compressed video created: ${fileSizeMB} MB`);
+
+    // Check if under 100 MB limit
+    if (fileSize >= MAX_MASTODON_VIDEO_SIZE) {
+      console.log(
+        `⏭️  Compressed video still too large for Mastodon (${fileSizeMB} MB >= 100 MB), deleting...`,
+      );
+      fs.unlinkSync(outputPath);
+      return null;
+    }
+
+    console.log(
+      `✅ Compressed video is under 100 MB (${fileSizeMB} MB), will use for Mastodon embeds`,
+    );
+    return outputPath;
+  } catch (error) {
+    console.error("Error compressing video:", error);
+    // Clean up output file if it exists
+    if (fs.existsSync(outputPath)) {
+      try {
+        fs.unlinkSync(outputPath);
+      } catch (_cleanupError) {
+        // Ignore cleanup errors
+      }
+    }
+    return null;
+  }
 }
 
 /**
@@ -427,63 +499,130 @@ export async function downloadVideo(
     await videoQueries.updateStatus.run("processing", null, videoId);
     await videoQueries.updateProgress.run(20, videoId);
 
-    // Upload to Cloudflare Stream (includes TUS upload + Cloudflare processing)
-    console.log("📤 Uploading video to Cloudflare Stream...");
+    // Fetch video metadata to get the title for naming
+    const videoMetadata = await fetchVideoMetadata(youtubeUrl);
+    const videoTitle = videoMetadata.title || "Untitled Video";
+
+    // Upload HD version to Cloudflare Stream (includes TUS upload + Cloudflare processing)
+    console.log("📤 Uploading HD video to Cloudflare Stream...");
     const cloudflareMetadata = await uploadAndProcessVideo(
       outputPath,
       {
+        name: `${videoTitle} (HD)`,
         youtubeId,
         youtubeUrl,
       },
       (progress, stage) => {
-        // Upload + processing is 60% of total progress (20-80%)
-        const totalProgress = 20 + Math.floor(progress * 0.6);
+        // HD upload + processing is 30% of total progress (20-50%)
+        const totalProgress = 20 + Math.floor(progress * 0.3);
         // Note: Fire and forget - don't await to avoid blocking progress updates
         videoQueries.updateProgress
           .run(totalProgress, videoId)
           .catch(console.error);
-        console.log(`${stage}: ${progress}% (total: ${totalProgress}%)`);
+        console.log(`HD ${stage}: ${progress}% (total: ${totalProgress}%)`);
       },
     );
 
     console.log(
-      `✅ Video uploaded to Cloudflare Stream: ${cloudflareMetadata.uid}`,
+      `✅ HD video uploaded to Cloudflare Stream: ${cloudflareMetadata.uid}`,
     );
 
-    // Update progress after upload complete (80%)
-    await videoQueries.updateProgress.run(80, videoId);
+    // Update progress after HD upload complete (50%)
+    await videoQueries.updateProgress.run(50, videoId);
 
-    // Process and upload subtitle files to Cloudflare Stream (10% of progress)
-    console.log("📝 Processing and uploading subtitles...");
-    await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
-    await videoQueries.updateProgress.run(90, videoId);
-    console.log(`✅ Subtitles processed`);
+    // Try to create 720p compressed version for Mastodon embeds
+    const compressed720pPath = path.join(
+      TEMP_VIDEOS_DIR,
+      `${youtubeId}_720p.mp4`,
+    );
+    const compressedVideoPath = await compressVideoFor720p(
+      outputPath,
+      compressed720pPath,
+    );
 
-    // Check file size before creating MP4 download
-    // Only create MP4 download if video is under 100 MB (for Mastodon compatibility)
-    const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB in bytes
-    const fileSize = fs.statSync(outputPath).size;
-    const fileSizeMB = Math.round(fileSize / 1024 / 1024);
+    let embedCloudflareUid: string | null = null;
+    let embedMp4Url: string | null = null;
 
-    let mp4Url: string | null = null;
+    if (compressedVideoPath) {
+      try {
+        console.log(
+          "📤 Uploading 720p embed video to Cloudflare Stream...",
+        );
+        const embedCloudflareMetadata = await uploadAndProcessVideo(
+          compressedVideoPath,
+          {
+            name: `${videoTitle} (720p Embed)`,
+            youtubeId: `${youtubeId}_embed`,
+            youtubeUrl,
+          },
+          (progress, stage) => {
+            // Embed upload + processing is 20% of total progress (50-70%)
+            const totalProgress = 50 + Math.floor(progress * 0.2);
+            // Note: Fire and forget - don't await to avoid blocking progress updates
+            videoQueries.updateProgress
+              .run(totalProgress, videoId)
+              .catch(console.error);
+            console.log(
+              `720p Embed ${stage}: ${progress}% (total: ${totalProgress}%)`,
+            );
+          },
+        );
 
-    if (fileSize < MAX_VIDEO_SIZE) {
-      // Create MP4 download for Mastodon compatibility (10% of progress)
-      console.log(
-        `📦 Creating MP4 download for federated posts (${fileSizeMB} MB)...`,
-      );
-      const { createMp4Download } = await import("./cloudflareStream");
-      mp4Url = await createMp4Download(cloudflareMetadata.uid);
-      console.log(`✅ MP4 download available at: ${mp4Url}`);
+        embedCloudflareUid = embedCloudflareMetadata.uid;
+        console.log(
+          `✅ 720p embed video uploaded to Cloudflare Stream: ${embedCloudflareUid}`,
+        );
+
+        // Create MP4 download for the 720p embed version only
+        console.log("📦 Creating MP4 download for 720p embed video...");
+        const { createMp4Download } = await import("./cloudflareStream");
+        embedMp4Url = await createMp4Download(embedCloudflareUid);
+        console.log(`✅ MP4 download available at: ${embedMp4Url}`);
+
+        // Clean up compressed video file
+        if (fs.existsSync(compressedVideoPath)) {
+          fs.unlinkSync(compressedVideoPath);
+          console.log(
+            `🗑️ Deleted temporary compressed file: ${compressedVideoPath}`,
+          );
+        }
+      } catch (embedError) {
+        console.error(
+          "Error uploading 720p embed video, continuing without it:",
+          embedError,
+        );
+        // Clean up compressed video file on error
+        if (fs.existsSync(compressedVideoPath)) {
+          try {
+            fs.unlinkSync(compressedVideoPath);
+          } catch (_cleanupError) {
+            // Ignore cleanup errors
+          }
+        }
+      }
     } else {
       console.log(
-        `⏭️  Skipping MP4 download creation - video too large for Mastodon (${fileSizeMB} MB >= 100 MB)`,
+        "⏭️  Skipping 720p embed video creation (compression failed or too large)",
       );
     }
 
-    await videoQueries.updateProgress.run(100, videoId);
+    // Update progress after embed processing complete (70%)
+    await videoQueries.updateProgress.run(70, videoId);
 
-    // Update database with Cloudflare Stream info
+    // Process and upload subtitle files to Cloudflare Stream (15% of progress)
+    console.log("📝 Processing and uploading subtitles...");
+    await processSubtitles(videoId, youtubeId, cloudflareMetadata.uid);
+    await videoQueries.updateProgress.run(85, videoId);
+    console.log(`✅ Subtitles processed`);
+
+    // Get file size of original HD video
+    const fileSize = fs.statSync(outputPath).size;
+    const fileSizeMB = Math.round(fileSize / 1024 / 1024);
+    console.log(`� Original HD video size: ${fileSizeMB} MB`);
+
+    await videoQueries.updateProgress.run(90, videoId);
+
+    // Update database with Cloudflare Stream info (HD version)
     await videoQueries.updateCloudflareInfo.run(
       cloudflareMetadata.uid,
       cloudflareMetadata.playbackHls,
@@ -492,12 +631,21 @@ export async function downloadVideo(
       videoId,
     );
 
-    // Update database with MP4 URL (null if video is too large)
-    await videoQueries.updateMp4Url.run(mp4Url, videoId);
+    // Update database with embed video info (720p version for Mastodon)
+    if (embedCloudflareUid && embedMp4Url) {
+      await videoQueries.updateEmbedVideoInfo.run(
+        embedCloudflareUid,
+        embedMp4Url,
+        videoId,
+      );
+      console.log(`✅ Stored embed video info for Mastodon embeds`);
+    }
 
-    // Update database with file size
+    // Update database with file size (HD version)
     await videoQueries.updateFileSize.run(fileSize, videoId);
-    console.log(`✅ Stored file size: ${fileSizeMB} MB`);
+    console.log(`✅ Stored HD file size: ${fileSizeMB} MB`);
+
+    await videoQueries.updateProgress.run(100, videoId);
 
     // Clean up temporary file
     if (fs.existsSync(outputPath)) {
@@ -596,25 +744,46 @@ export async function processVideo(videoId: number, youtubeUrl: string) {
 }
 
 /**
- * Delete video from Cloudflare Stream
+ * Delete video from Cloudflare Stream (both HD and embed versions)
  * Note: Local file deletion is no longer needed since videos are stored in Cloudflare
  */
 export async function deleteVideoFile(
   cloudflareUid: string | null,
+  cloudflareUidEmbed: string | null = null,
 ): Promise<void> {
+  const { deleteVideo } = await import("./cloudflareStream");
+
+  // Delete HD version
   try {
     if (!cloudflareUid) {
-      console.log("No Cloudflare UID provided, skipping video deletion");
-      return;
+      console.log("No Cloudflare UID provided, skipping HD video deletion");
+    } else {
+      await deleteVideo(cloudflareUid);
+      console.log(`Deleted HD video from Cloudflare Stream: ${cloudflareUid}`);
     }
-
-    // Delete from Cloudflare Stream
-    const { deleteVideo } = await import("./cloudflareStream");
-    await deleteVideo(cloudflareUid);
-    console.log(`Deleted video from Cloudflare Stream: ${cloudflareUid}`);
   } catch (error) {
     console.error(
-      `Error deleting video from Cloudflare Stream ${cloudflareUid}:`,
+      `Error deleting HD video from Cloudflare Stream ${cloudflareUid}:`,
+      error,
+    );
+    // Don't throw - continue to try deleting embed version
+  }
+
+  // Delete embed version (720p for Mastodon)
+  try {
+    if (!cloudflareUidEmbed) {
+      console.log(
+        "No embed Cloudflare UID provided, skipping embed video deletion",
+      );
+    } else {
+      await deleteVideo(cloudflareUidEmbed);
+      console.log(
+        `Deleted embed video from Cloudflare Stream: ${cloudflareUidEmbed}`,
+      );
+    }
+  } catch (error) {
+    console.error(
+      `Error deleting embed video from Cloudflare Stream ${cloudflareUidEmbed}:`,
       error,
     );
     // Don't throw - allow the database deletion to proceed even if Cloudflare deletion fails
