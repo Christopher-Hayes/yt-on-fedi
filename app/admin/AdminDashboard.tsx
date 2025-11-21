@@ -45,6 +45,7 @@ export default function AdminDashboard() {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [publishingPostId, setPublishingPostId] = useState<number | null>(null);
 
   function formatFileSize(bytes: number | null): string {
     if (!bytes) return "Unknown size";
@@ -107,23 +108,29 @@ export default function AdminDashboard() {
   }
 
   async function handlePublish(postId: number) {
+    setPublishingPostId(postId);
     startTransition(async () => {
       try {
         await publishPost(postId);
         fetchVideos();
       } catch (err) {
         console.error("Error publishing post:", err);
+      } finally {
+        setPublishingPostId(null);
       }
     });
   }
 
   async function handleUnpublish(postId: number) {
+    setPublishingPostId(postId);
     startTransition(async () => {
       try {
         await unpublishPost(postId);
         fetchVideos();
       } catch (err) {
         console.error("Error unpublishing post:", err);
+      } finally {
+        setPublishingPostId(null);
       }
     });
   }
@@ -462,9 +469,19 @@ export default function AdminDashboard() {
                                       variant="secondary"
                                       size="sm"
                                       className="flex-shrink-0"
+                                      disabled={publishingPostId === video.post!.id}
                                     >
-                                      <CircleOff className="mr-2 h-4 w-4" />
-                                      Unpublish
+                                      {publishingPostId === video.post!.id ? (
+                                        <>
+                                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                          Unpublishing...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CircleOff className="mr-2 h-4 w-4" />
+                                          Unpublish
+                                        </>
+                                      )}
                                     </Button>
                                     {process.env.NODE_ENV === "development" && (
                                       <Button
@@ -511,9 +528,19 @@ export default function AdminDashboard() {
                                     variant="default"
                                     size="sm"
                                     className="flex-shrink-0"
+                                    disabled={publishingPostId === video.post!.id}
                                   >
-                                    <Upload className="mr-2 h-4 w-4" />
-                                    Publish
+                                    {publishingPostId === video.post!.id ? (
+                                      <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Publishing...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Upload className="mr-2 h-4 w-4" />
+                                        Publish
+                                      </>
+                                    )}
                                   </Button>
                                 )}
                               </>
