@@ -11,6 +11,7 @@ import VideoPlayer from "../../../components/videoPlayer";
 import CollapsibleDescription from "@/components/collapsibleDescription";
 import ChannelAvatar from "@/components/channelAvatar";
 import CommentSection from "@/components/commentSection";
+import { UploadDate } from "@/components/uploadDate";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -71,28 +72,6 @@ export default async function VideoPage({ params }: Props) {
   if (!video || !post || !post.is_published || video.status !== "ready") {
     notFound();
   }
-
-  // Format the upload date nicely
-  const formatUploadDate = (dateStr: string | null) => {
-    if (!dateStr) return null;
-    // YouTube upload_date format is YYYYMMDD
-    if (dateStr.length === 8) {
-      const year = dateStr.substring(0, 4);
-      const month = dateStr.substring(4, 6);
-      const day = dateStr.substring(6, 8);
-      return new Date(`${year}-${month}-${day}`).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    }
-    // Fallback to standard date parsing
-    return new Date(dateStr).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
 
   return (
     <div
@@ -185,8 +164,22 @@ export default async function VideoPage({ params }: Props) {
               <div>
                 {video.upload_date && (
                   <span className="block text-sm text-muted-foreground mt-2">
-                    <span className="opacity-70">Uploaded to YouTube on</span>{" "}
-                    {formatUploadDate(video.upload_date)}
+                    <span className="opacity-70">Uploaded to YouTube </span>{" "}
+                    <UploadDate uploadDate={video.upload_date} />
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-4">
+                {video.view_count && (
+                  <span className="block text-sm text-muted-foreground mt-2">
+                    {video.view_count.toLocaleString()}{" "}
+                    <span className="opacity-70">views</span>
+                  </span>
+                )}
+                {video.like_count && (
+                  <span className="block text-sm text-muted-foreground mt-2">
+                    {video.like_count.toLocaleString()}{" "}
+                    <span className="opacity-70">likes</span>
                   </span>
                 )}
               </div>
