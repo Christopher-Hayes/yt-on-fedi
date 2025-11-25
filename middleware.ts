@@ -20,10 +20,11 @@ export default auth((request) => {
     }
 
     // If browser requests /video/{id}, redirect to /watch/{id}
-    if (currentPath === "video" && !isActivityPubRequest) {
-      const newUrl = new URL(`/watch/${videoId}`, request.url);
-      return NextResponse.redirect(newUrl, 307); // Temporary redirect
-    }
+    // UPDATE: Disabled to allow the fediverse post to be linked in Mastodon. (instead of redirecting to /watch/)
+    // if (currentPath === "video" && !isActivityPubRequest) {
+    //   const newUrl = new URL(`/watch/${videoId}`, request.url);
+    //   return NextResponse.redirect(newUrl, 307); // Temporary redirect
+    // }
   }
 
   // Handle /@username URLs by redirecting to /users/username
