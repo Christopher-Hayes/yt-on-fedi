@@ -221,7 +221,7 @@ export default function AudioPlayer({
                   <SeekBackward10Icon className="h-7 w-7 md:h-8 md:w-8" />
                 </button>
 
-                <PlayButton className="flex h-16 w-16 md:h-20 md:w-20 items-center justify-center rounded-full bg-white text-purple-900 hover:bg-white/90 transition-colors shadow-xl">
+                <PlayButton className="flex h-16 w-16 md:h-20 md:w-20 items-center justify-center rounded-full bg-white text-black hover:bg-white/90 transition-colors shadow-xl">
                   <PlayButtonIcon />
                 </PlayButton>
 
