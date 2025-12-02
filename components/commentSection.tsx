@@ -104,7 +104,7 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       {/* Header and login card in two-column layout on desktop */}
       <div className="flex flex-col gap-8 mb-6 items-start">
         {/* Comment form - compact card on the right on desktop */}
-        <div className="w-full flex flex-wrap gap-8 md:gap-12 items-start">
+        <div className="w-full flex flex-wrap lg:flex-nowrap gap-8 md:gap-12 items-start">
           <div className="bg-secondary/40 rounded-xl p-4 lg:w-full max-w-[440px]">
             <h3 className="font-semibold mb-3">Join the conversation</h3>
 
