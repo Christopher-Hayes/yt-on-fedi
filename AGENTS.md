@@ -147,7 +147,11 @@ DATABASE_PATH=/path/to/app.db
 TEMP_VIDEOS_DIRECTORY=/path/to/temp/videos
 SUBTITLES_DIRECTORY=/path/to/subtitles
 YT_DLP_PATH=/usr/bin/yt-dlp
-YT_DLP_COOKIES_BROWSER=firefox  # For age-restricted videos
+
+# Cookie Authentication (choose ONE method only - DO NOT use both)
+YT_DLP_COOKIES_BROWSER=chrome  # RECOMMENDED: Extract from browser (chrome, firefox, edge, brave, etc.)
+# YT_DLP_COOKIES=/path/to/cookies.txt  # FALLBACK: Path to Netscape-format cookies file
+
 CLOUDFLARE_R2_PUBLIC_URL=https://assets.your-domain.com
 DISPLAY_NAME="My Video Bot"
 BIO="Sharing videos on the fediverse"

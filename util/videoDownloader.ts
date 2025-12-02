@@ -19,11 +19,49 @@ const SUBTITLES_DIR =
 // Configure yt-dlp binary path - use system binary instead of bundled one
 const ytdlp = youtubedl.create(process.env.YT_DLP_PATH || "yt-dlp");
 
-// Browser to extract cookies from (chrome, firefox, edge, etc.)
-const COOKIES_BROWSER = process.env.YT_DLP_COOKIES_BROWSER || "firefox";
+// Cookie configuration - only one method should be used
+const COOKIES_FILE = process.env.YT_DLP_COOKIES;
+const COOKIES_BROWSER = process.env.YT_DLP_COOKIES_BROWSER;
+
+// Validate that only one cookie method is configured
+if (COOKIES_FILE && COOKIES_BROWSER) {
+  throw new Error(
+    "Configuration error: Both YT_DLP_COOKIES and YT_DLP_COOKIES_BROWSER are set. Please use only one cookie method.",
+  );
+}
 
 // Maximum file size for Mastodon video embeds (100 MB)
 const MAX_MASTODON_VIDEO_SIZE = 100 * 1024 * 1024;
+
+/**
+ * Get cookie options for yt-dlp
+ * Supports either cookies file path or browser cookie extraction
+ */
+function getCookieOptions(): Record<string, string> {
+  if (COOKIES_FILE) {
+    // Use cookies from file
+    if (!fs.existsSync(COOKIES_FILE)) {
+      console.warn(
+        `⚠️  Warning: Cookies file not found at ${COOKIES_FILE}. YouTube downloads may fail for age-restricted or bot-protected videos.`,
+      );
+      return {};
+    }
+    console.log(`🍪 Using cookies from file: ${COOKIES_FILE}`);
+    return { cookies: COOKIES_FILE };
+  }
+
+  if (COOKIES_BROWSER) {
+    // Use cookies from browser
+    console.log(`🍪 Using cookies from browser: ${COOKIES_BROWSER}`);
+    return { cookiesFromBrowser: COOKIES_BROWSER };
+  }
+
+  // No cookies configured - warn user
+  console.warn(
+    "⚠️  Warning: No cookie configuration found. Set YT_DLP_COOKIES_BROWSER (recommended) or YT_DLP_COOKIES to avoid YouTube bot detection.",
+  );
+  return {};
+}
 
 interface YouTubeInfo {
   title?: string;
@@ -175,7 +213,7 @@ export async function fetchVideoMetadata(youtubeUrl: string) {
       noWarnings: true,
       preferFreeFormats: true,
       addHeader: ["referer:youtube.com", "user-agent:googlebot"],
-      cookiesFromBrowser: COOKIES_BROWSER,
+      ...getCookieOptions(),
     } as Record<string, unknown>;
 
     const info = (await ytdlp(youtubeUrl, options)) as unknown as YouTubeInfo;
@@ -239,7 +277,7 @@ export async function downloadChannelAvatar(
       output: outputTemplate,
       noCheckCertificates: true,
       noWarnings: true,
-      cookiesFromBrowser: COOKIES_BROWSER,
+      ...getCookieOptions(),
     } as Record<string, unknown>);
 
     // Find the downloaded avatar file
@@ -422,7 +460,7 @@ export async function downloadVideo(
       noCheckCertificates: true,
       noWarnings: true,
       addHeader: ["referer:youtube.com", "user-agent:googlebot"],
-      cookiesFromBrowser: COOKIES_BROWSER,
+      ...getCookieOptions(),
       // Download subtitles (English only to avoid rate limits)
       writeSubs: true,
       writeAutoSubs: true,
@@ -545,9 +583,7 @@ export async function downloadVideo(
 
     if (compressedVideoPath) {
       try {
-        console.log(
-          "📤 Uploading 720p embed video to Cloudflare Stream...",
-        );
+        console.log("📤 Uploading 720p embed video to Cloudflare Stream...");
         const embedCloudflareMetadata = await uploadAndProcessVideo(
           compressedVideoPath,
           {
