@@ -7,7 +7,7 @@ import {
   type Post,
 } from "@/util/databaseD1";
 import type { Metadata } from "next";
-import VideoPlayer from "../../../components/videoPlayer";
+import MediaPlayerWrapper from "../../../components/mediaPlayerWrapper";
 import CollapsibleDescription from "@/components/collapsibleDescription";
 import ChannelAvatar from "@/components/channelAvatar";
 import CommentSection from "@/components/commentSection";
@@ -97,8 +97,8 @@ export default async function VideoPage({ params }: Props) {
     >
       {/* Video player with padding from top */}
       <div className="w-full pt-12 md:pt-[6vh] mb-4 xl:mb-[6vh]">
-        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mx-auto lg:px-4 md:px-8">
-          <VideoPlayer
+        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mx-auto lg:px-4 md:px-8 flex justify-center">
+          <MediaPlayerWrapper
             videoId={videoId}
             cloudflarePlaybackHls={video.cloudflare_playback_hls}
             cloudflarePlaybackDash={video.cloudflare_playback_dash}

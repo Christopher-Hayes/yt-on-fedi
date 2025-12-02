@@ -113,6 +113,7 @@
 - Functional components with hooks, proper async/await
 - Server Components by default, `"use client"` only when needed
 - Tailwind CSS utilities, CSS custom properties in `globals.css`
+- **Icons**: Use Vidstack icons (`@vidstack/react/icons`) for media player UI - never create custom SVG icons
 
 ### Key Patterns
 - **Server Actions**: Admin operations (create, delete, retry, publish) use server actions in `util/videoActions.ts` and `util/commentActions.ts` for better security and type safety

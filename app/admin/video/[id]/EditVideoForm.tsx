@@ -12,9 +12,12 @@ import {
   unpublishPost,
 } from "@/util/videoActions";
 
-const VideoPlayer = dynamic(() => import("@/components/videoPlayer"), {
-  ssr: false,
-});
+const MediaPlayerWrapper = dynamic(
+  () => import("@/components/mediaPlayerWrapper"),
+  {
+    ssr: false,
+  },
+);
 import {
   Card,
   CardContent,
@@ -161,7 +164,7 @@ export function EditVideoForm({ video }: EditVideoFormProps) {
             (video.cloudflare_playback_hls ||
               video.cloudflare_playback_dash) ? (
               <div className="w-full mb-4">
-                <VideoPlayer
+                <MediaPlayerWrapper
                   videoId={video.id}
                   cloudflarePlaybackHls={video.cloudflare_playback_hls}
                   cloudflarePlaybackDash={video.cloudflare_playback_dash}

@@ -33,6 +33,7 @@ import {
   SeekForward30Icon,
   ChromecastIcon,
   AirPlayIcon,
+  MusicIcon,
 } from "@vidstack/react/icons";
 import "@vidstack/react/player/styles/base.css";
 import { useEffect, useState, useRef } from "react";
@@ -43,6 +44,8 @@ interface VideoPlayerProps {
   cloudflarePlaybackDash?: string | null;
   cloudflareThumbnail?: string | null;
   disableOverlay?: boolean;
+  onSwitchToAudio?: () => void;
+  currentTime?: number;
 }
 
 interface SubtitleTrack {
@@ -64,11 +67,15 @@ export default function VideoPlayer({
   cloudflarePlaybackDash,
   cloudflareThumbnail,
   disableOverlay = false,
+  onSwitchToAudio,
+  currentTime = 0,
 }: VideoPlayerProps) {
   const [subtitles, setSubtitles] = useState<SubtitleTrack[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [hasInteracted, setHasInteracted] = useState(disableOverlay);
-  const [isVideoVisible, setIsVideoVisible] = useState(disableOverlay);
+  // If currentTime > 0, we're switching from audio mode, so skip the overlay
+  const skipOverlay = disableOverlay || currentTime > 0;
+  const [hasInteracted, setHasInteracted] = useState(skipOverlay);
+  const [isVideoVisible, setIsVideoVisible] = useState(skipOverlay);
   const [isOverlayClicked, setIsOverlayClicked] = useState(false);
   const [showTimeRemaining, setShowTimeRemaining] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
@@ -217,6 +224,7 @@ export default function VideoPlayer({
             isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
           }`}
           autoPlay={hasInteracted}
+          currentTime={currentTime}
           googleCast={{
             receiverApplicationId:
               process.env.NEXT_PUBLIC_GOOGLE_CAST_RECEIVER_APP_ID || "CC1AD845",
@@ -251,8 +259,18 @@ export default function VideoPlayer({
           <Captions className="vds-captions px-4 w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg lg:text-3xl" />
 
           <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
-            {/* Top-right Remote Playback buttons */}
+            {/* Top-right buttons - Remote Playback and Audio Mode */}
             <Controls.Group className="absolute top-2 right-2 md:top-4 md:right-4 z-20 flex gap-1">
+              {onSwitchToAudio && (
+                <button
+                  onClick={onSwitchToAudio}
+                  className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md bg-black/40 hover:bg-black/60 text-white transition-colors backdrop-blur-sm"
+                  aria-label="Switch to audio mode"
+                  title="Audio only"
+                >
+                  <MusicIcon className="h-6 w-6 md:h-7 md:w-7" />
+                </button>
+              )}
               <RemotePlaybackButtons />
             </Controls.Group>
 
