@@ -441,6 +441,11 @@ if (!globalForFederation.federationInitialized) {
         // with a Note containing quoteUri/quoteUrl instead of sending a QuoteRequest
         try {
           const noteData = (await note.toJsonLd()) as Record<string, unknown>;
+          
+          // Log the FULL Note data to understand what Mastodon is sending
+          console.log("🔍 [DEBUG] Full Note JSON-LD from Mastodon:");
+          console.log(JSON.stringify(noteData, null, 2));
+          
           const quoteUri = ((
             noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
               | { "@id": string }[]
@@ -453,6 +458,13 @@ if (!globalForFederation.federationInitialized) {
             )?.[0]?.["@id"] ||
             (noteData.quoteUri as string | undefined) ||
             (noteData.quoteUrl as string | undefined)) as string | undefined;
+
+          console.log("🔍 [DEBUG] Extracted quoteUri:", quoteUri);
+          console.log("🔍 [DEBUG] Note has quote property?", "quote" in noteData);
+          console.log("🔍 [DEBUG] Note has quoteAuthorization property?", "quoteAuthorization" in noteData);
+          if (noteData.quoteAuthorization) {
+            console.log("🔍 [DEBUG] quoteAuthorization value:", noteData.quoteAuthorization);
+          }
 
           if (quoteUri) {
             console.log("📥 [INBOX] Note is a quote post:", quoteUri);
@@ -504,6 +516,19 @@ if (!globalForFederation.federationInitialized) {
                 console.log(
                   `✅ [INBOX] Created QuoteAuthorization stamp: ${stampId} (changes: ${result.changes})`,
                 );
+                console.log(`🔍 [DEBUG] Stamp details:`);
+                console.log(`  - stampId: ${stampId}`);
+                console.log(`  - quotePostUri (their post): ${quotePostUri}`);
+                console.log(`  - quoteUri (our post): ${quoteUri}`);
+                
+                // Verify the stamp was stored
+                const storedStamp = await quoteAuthQueries.getByStampId.get(stampId);
+                console.log(`🔍 [DEBUG] Stamp stored in DB:`, JSON.stringify(storedStamp, null, 2));
+                
+                // Check if we can find it by quoted object URI
+                const stampsByQuoted = await quoteAuthQueries.getByQuotedObjectUri.all(quoteUri);
+                console.log(`🔍 [DEBUG] Stamps found by quoted URI (${quoteUri}):`, stampsByQuoted?.length || 0);
+                
                 console.log(
                   "ℹ️ [INBOX] Stamp created - When Mastodon refetches our post, it will include quoteAuthorization",
                 );

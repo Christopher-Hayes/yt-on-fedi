@@ -44,9 +44,15 @@ function integrateFederation<TContextData>(
       accept.includes("application/activity+json") ||
       accept.includes("application/ld+json");
 
+    // Log ALL requests, not just ActivityPub
     console.log(
       `🌐 [FEDERATION ROUTE] ${forwardedRequest.method} ${url.pathname}`,
     );
+    console.log(`🌐 [FEDERATION ROUTE] Accept: ${accept}`);
+    console.log(
+      `🌐 [FEDERATION ROUTE] User-Agent: ${forwardedRequest.headers.get("user-agent") || "none"}`,
+    );
+    console.log(`🌐 [FEDERATION ROUTE] Is ActivityPub: ${isActivityPub}`);
 
     if (isActivityPub || url.pathname.includes("/inbox")) {
       console.log(`🌐 [FEDERATION] ${forwardedRequest.method} ${url.pathname}`);
@@ -74,12 +80,18 @@ function integrateFederation<TContextData>(
       },
     });
 
+    console.log(`🌐 [FEDERATION ROUTE] Response status before interception: ${response.status}`);
+
     // Intercept responses to add FEP-044f quote post support
     // 1. Add interaction policy to Note objects (tells Mastodon quotes are allowed)
     // 2. Transform Activity objects at /stamps/ paths into QuoteAuthorization objects
     // Only intercept specific paths to avoid ReadableStream locking issues
     const shouldIntercept =
       url.pathname.startsWith("/video/") || url.pathname.includes("/stamps/");
+
+    console.log(`🔍 [ROUTE] Should intercept: ${shouldIntercept} (path: ${url.pathname})`);
+    console.log(`🔍 [ROUTE] Response status: ${response.status}`);
+    console.log(`🔍 [ROUTE] Content-Type: ${response.headers.get("content-type")}`);
 
     if (
       shouldIntercept &&
@@ -88,9 +100,12 @@ function integrateFederation<TContextData>(
         .get("content-type")
         ?.includes("application/activity+json")
     ) {
+      console.log(`🔍 [ROUTE] INTERCEPTING response to modify JSON-LD`);
       try {
         const jsonText = await response.text();
         const jsonLd = JSON.parse(jsonText) as Record<string, unknown>;
+
+        console.log(`🔍 [ROUTE] Original JSON-LD type: ${jsonLd.type}`);
 
         let modified = false;
 
@@ -132,6 +147,9 @@ function integrateFederation<TContextData>(
               postId,
             )) as unknown[];
 
+            console.log(`🔍 [ROUTE] Looking for stamps for post: ${postId}`);
+            console.log(`🔍 [ROUTE] Found ${stamps?.length || 0} stamps`);
+
             // If there are stamps, include the first one
             // Note: In reality, each quote post should have its own stamp,
             // but Mastodon might refetch without context of which quote
@@ -142,11 +160,17 @@ function integrateFederation<TContextData>(
               console.log(
                 `🔍 [ROUTE] Added quoteAuthorization to ${postId}: ${stamp.stamp_id}`,
               );
+              console.log(`🔍 [ROUTE] Full stamp:`, JSON.stringify(stamp, null, 2));
+            } else {
+              console.log(`🔍 [ROUTE] No stamps found for this post`);
             }
           } catch (error) {
             console.error("Error fetching quote authorizations:", error);
             // Non-fatal, continue without quoteAuthorization
           }
+
+          console.log(`🔍 [ROUTE] Final Note JSON being returned:`);
+          console.log(JSON.stringify(jsonLd, null, 2));
 
           modified = true;
         }
