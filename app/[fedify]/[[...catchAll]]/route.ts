@@ -75,7 +75,7 @@ function integrateFederation<TContextData>(
     });
 
     // Add GoToSocial interaction policy to Note objects for quote support (FEP-044f)
-    // This is needed because Fedify doesn't yet formally support interaction policies
+    // Mastodon expects the plain 'interactionPolicy' property (not namespaced)
     if (
       response.status === 200 &&
       response.headers
@@ -97,9 +97,10 @@ function integrateFederation<TContextData>(
           }
 
           // Add interaction policy allowing anyone to quote
-          jsonLd["gotosocial:interactionPolicy"] = {
-            "gotosocial:canQuote": {
-              "gotosocial:automaticApproval": [
+          // Mastodon looks for the plain 'interactionPolicy' property
+          jsonLd.interactionPolicy = {
+            canQuote: {
+              automaticApproval: [
                 "https://www.w3.org/ns/activitystreams#Public",
               ],
             },
