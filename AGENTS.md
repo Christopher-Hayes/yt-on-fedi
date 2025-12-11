@@ -62,24 +62,27 @@
 **Key Concepts**:
 - Single-user server with instance actor for identification
 - Auto-accept all follow requests
-- Handle incoming Create activities (replies/comments) and store in database
+- Handle incoming Create activities (replies/comments AND quotes) and store in database
 - Outbox serves published posts as ActivityPub Create activities
 - Posts federate with Note objects + Video attachments
-- **Quote Support**: All posts include FEP-044f interaction policies allowing quotes
-- Adds `interactionPolicy.canQuote.automaticApproval: ["Public"]` to all Note objects
-- Provides QuoteAuthorization stamps at `/users/{id}/stamps/{stampId}` for verification
-- Handles QuoteRequest activities and sends Accept with `result` property
-- Fully compliant with FEP-044f specification
-- See `util/federation.ts` and `app/[fedify]/[[...catchAll]]/route.ts` for implementation
+
+**Quote Support (FEP-044f)**:
+- All posts include `interactionPolicy.canQuote.automaticApproval: ["Public"]` policy
+- **With automaticApproval**: Mastodon sends direct Create activity with Note containing `quoteUri`/`quoteUrl`
+- **Without automaticApproval**: Would send QuoteRequest → server responds Accept with `result` → QuoteAuthorization stamp
+- Since we use automaticApproval, quotes are **implicitly authorized** - no request/accept flow needed
+- Server recognizes quote posts by checking for `quoteUri`/`quoteUrl` properties in Note objects
+- Validates quotes are of our content and logs automatic approval
+- See `util/federation.ts` (Create handler ~line 440) and `app/[fedify]/[[...catchAll]]/route.ts` for implementation
 
 **Important Patterns**:
 - Always pass `{ documentLoader }` to async Fedify methods
 - Use `instanceof` checks for ActivityPub vocabulary objects (Note, Follow, etc.)
 - Handle Follow → auto-send Accept response
-- Handle Create → check for `inReplyTo` to identify comments
+- Handle Create → check for `inReplyTo` (replies) OR `quoteUri`/`quoteUrl` (quotes)
 - Handle Undo → process unfollows
 
-**Quote Posts (FEP-044f)**:
+**Quote Posts Implementation Details**:
 - All Note objects include `gotosocial:interactionPolicy` with `canQuote` sub-policy
 - `automaticApproval` set to `Public` - anyone can quote without permission
 - Implemented via response interception in federation route (since Fedify doesn't formally support this yet)

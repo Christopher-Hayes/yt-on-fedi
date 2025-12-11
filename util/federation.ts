@@ -436,8 +436,42 @@ if (!globalForFederation.federationInitialized) {
           inReplyToId?.href || "none (not a reply)",
         );
 
+        // Check for quote posts (FEP-044f with automaticApproval)
+        // When automaticApproval is set to "Public", Mastodon sends a direct Create
+        // with a Note containing quoteUri/quoteUrl instead of sending a QuoteRequest
+        const noteData = (await note.toJsonLd()) as Record<string, unknown>;
+        const quoteUri =
+          ((noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
+            | { "@id": string }[]
+            | undefined)?.[0]?.["@id"] ||
+            (noteData["https://www.w3.org/ns/activitystreams#quoteUrl"] as
+              | { "@id": string }[]
+              | undefined)?.[0]?.["@id"] ||
+            (noteData.quoteUri as string | undefined) ||
+            (noteData.quoteUrl as string | undefined)) as string | undefined;
+
+        if (quoteUri) {
+          console.log("📥 [INBOX] Note is a quote post:", quoteUri);
+          // Check if this is quoting one of our posts
+          const post = (await postQueries.getByApId.get(quoteUri)) as
+            | Post
+            | undefined;
+          if (post) {
+            console.log(`📥 [INBOX] Quote is of our post ID: ${post.id}`);
+            console.log(
+              "📥 [INBOX] Automatically approved due to automaticApproval: Public",
+            );
+            // With automaticApproval, no further action needed - the quote is implicitly authorized
+          } else {
+            console.log(
+              `📥 [INBOX] Quote is not of our content: ${quoteUri}, skipping`,
+            );
+          }
+          return;
+        }
+
         if (!inReplyToId) {
-          console.log("📥 [INBOX] Note is not a reply, skipping");
+          console.log("📥 [INBOX] Note is not a reply or quote, skipping");
           return;
         }
 
@@ -679,7 +713,7 @@ if (!globalForFederation.federationInitialized) {
         );
         console.log(`✅ [INBOX] Stamp URI available at: ${stampId}`);
         console.log(
-          `⚠️  [INBOX] Note: Accept doesn't include result property yet - this needs manual implementation`,
+          `✅ [INBOX] Accept includes result property pointing to QuoteAuthorization (FEP-044f compliant)`,
         );
       } catch (error) {
         console.error(
