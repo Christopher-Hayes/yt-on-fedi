@@ -1,5 +1,6 @@
 import {
   Accept,
+  Activity,
   Application,
   Create,
   Document,
@@ -22,6 +23,7 @@ import {
   postQueries,
   followerQueries,
   replyQueries,
+  quoteAuthQueries,
   type User,
   type Post,
   type Video as DbVideo,
@@ -239,6 +241,41 @@ if (!globalForFederation.federationInitialized) {
 
     return buildNoteForPost(ctx, post, user);
   });
+
+  // Object dispatcher to serve QuoteAuthorization stamps at /users/{identifier}/stamps/{stampId}
+  // This allows third-party servers to verify quote approvals (FEP-044f)
+  // We use Activity type as a generic container since Fedify doesn't have QuoteAuthorization yet
+  federation.setObjectDispatcher(
+    Activity,
+    "/users/{identifier}/stamps/{stampId}",
+    async (ctx, values) => {
+      const user = (await userQueries.get.get()) as User | undefined;
+      if (!user || user.username !== values.identifier) {
+        return null;
+      }
+
+      // Construct the full stamp ID from the path
+      const stampId = `https://${SERVER_DOMAIN}/users/${values.identifier}/stamps/${values.stampId}`;
+
+      // Look up the authorization in the database
+      const auth = (await quoteAuthQueries.getByStampId.get(stampId)) as
+        | import("./databaseD1").QuoteAuthorization
+        | undefined;
+
+      if (!auth) {
+        return null;
+      }
+
+      // Return a generic Activity that will be serialized as QuoteAuthorization
+      // We'll need to intercept the JSON-LD output to add the proper type and properties
+      const activity = new Activity({
+        id: new URL(stampId),
+        actor: ctx.getActorUri(user.username),
+      });
+
+      return activity;
+    },
+  );
 
   // Outbox dispatcher to serve published posts
   federation.setOutboxDispatcher(
@@ -522,6 +559,132 @@ if (!globalForFederation.federationInitialized) {
           console.log(`Unfollowed: ${followerActorId.href}`);
         } catch (error) {
           console.error("Error handling Undo Follow activity:", error);
+        }
+      }
+    })
+    .on(Activity, async (ctx, activity) => {
+      // Handle QuoteRequest activities (FEP-044f)
+      // Fedify doesn't have a QuoteRequest type yet, so we check the type manually
+      const activityData = (await activity.toJsonLd({
+        contextLoader: ctx.documentLoader,
+      })) as Record<string, unknown>;
+
+      if (
+        activityData.type !== "QuoteRequest" &&
+        activityData.type !== "https://w3id.org/fep/044f#QuoteRequest"
+      ) {
+        return; // Not a QuoteRequest, ignore
+      }
+
+      console.log("📥 [INBOX] Received QuoteRequest activity");
+      console.log("📥 [INBOX] QuoteRequest ID:", activity.id?.href || "no ID");
+      console.log(
+        "📥 [INBOX] QuoteRequest actor:",
+        activity.actorId?.href || "no actor",
+      );
+
+      try {
+        const user = (await userQueries.get.get()) as User | undefined;
+        if (!user) {
+          console.error("No user found in database");
+          return;
+        }
+
+        // Get the quoted object URI (the object property)
+        const quotedObjectUri = activityData.object as string;
+        if (typeof quotedObjectUri !== "string") {
+          console.error("📥 [INBOX] QuoteRequest missing object URI");
+          return;
+        }
+
+        // Get the quote post URI (the instrument property)
+        const instrument = activityData.instrument;
+        const quotePostUri =
+          typeof instrument === "string"
+            ? instrument
+            : ((instrument as Record<string, unknown>)?.id as string);
+
+        if (!quotePostUri) {
+          console.error("📥 [INBOX] QuoteRequest missing instrument URI");
+          return;
+        }
+
+        console.log(`📥 [INBOX] Quote post: ${quotePostUri}`);
+        console.log(`📥 [INBOX] Quoted object: ${quotedObjectUri}`);
+
+        // Verify this is one of our posts
+        const post = (await postQueries.getByApId.get(quotedObjectUri)) as
+          | Post
+          | undefined;
+        if (!post) {
+          console.log(
+            `📥 [INBOX] QuoteRequest not for our post: ${quotedObjectUri}`,
+          );
+          return;
+        }
+
+        console.log(`📥 [INBOX] QuoteRequest is for our post ID: ${post.id}`);
+
+        // Get the requester's actor
+        const actor = await activity.getActor(ctx);
+        if (!actor) {
+          console.error("📥 [INBOX] Could not retrieve actor for QuoteRequest");
+          return;
+        }
+
+        // Generate a unique stamp ID
+        const stampId = `https://${SERVER_DOMAIN}/users/${user.username}/stamps/${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
+        // Store the authorization in database
+        const result = await quoteAuthQueries.create.run(
+          stampId,
+          quotePostUri,
+          quotedObjectUri,
+        );
+
+        console.log(
+          `✅ [INBOX] Created QuoteAuthorization: ${stampId} (changes: ${result.changes})`,
+        );
+
+        // Send Accept activity with the stamp as result
+        // We need to manually construct this because Fedify doesn't support the result property yet
+        const acceptId = `https://${SERVER_DOMAIN}/activities/accept-${Date.now()}`;
+
+        // Get the actor's inbox
+        const inbox = actor.inboxId;
+        if (!inbox) {
+          console.error("📥 [INBOX] Actor missing inbox");
+          return;
+        }
+
+        // For now, send a standard Accept activity
+        // TODO: Properly implement result property - may need to intercept outgoing activities
+        // or manually sign and send with HTTP Signatures
+        const accept = new Accept({
+          id: new URL(acceptId),
+          actor: ctx.getActorUri(user.username),
+          object: activity,
+        });
+
+        await ctx.sendActivity({ identifier: user.username }, actor, accept, {
+          immediate: true,
+        });
+
+        console.log(
+          `✅ [INBOX] Sent Accept for QuoteRequest to ${actor.id?.href}`,
+        );
+        console.log(`✅ [INBOX] Stamp URI available at: ${stampId}`);
+        console.log(
+          `⚠️  [INBOX] Note: Accept doesn't include result property yet - this needs manual implementation`,
+        );
+      } catch (error) {
+        console.error(
+          "❌ [INBOX] Error handling QuoteRequest activity:",
+          error,
+        );
+        if (error instanceof Error) {
+          console.error("❌ [INBOX] Error message:", error.message);
+          console.error("❌ [INBOX] Error stack:", error.stack);
         }
       }
     });

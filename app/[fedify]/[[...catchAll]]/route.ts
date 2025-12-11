@@ -74,24 +74,35 @@ function integrateFederation<TContextData>(
       },
     });
 
-    // Add GoToSocial interaction policy to Note objects for quote support (FEP-044f)
-    // Mastodon expects the plain 'interactionPolicy' property (not namespaced)
+    // Intercept responses to add FEP-044f quote post support
+    // 1. Add interaction policy to Note objects (tells Mastodon quotes are allowed)
+    // 2. Transform Activity objects at /stamps/ paths into QuoteAuthorization objects
+    // 3. Add result property to Accept activities for QuoteRequest responses
     if (
       response.status === 200 &&
       response.headers
         .get("content-type")
-        ?.includes("application/activity+json") &&
-      url.pathname.startsWith("/video/")
+        ?.includes("application/activity+json")
     ) {
       try {
         const jsonText = await response.text();
-        const jsonLd = JSON.parse(jsonText);
+        const jsonLd = JSON.parse(jsonText) as Record<string, unknown>;
 
-        // Only add interaction policy to Note objects
-        if (jsonLd.type === "Note") {
-          // Add GoToSocial namespace to context
+        let modified = false;
+
+        // Handle Note objects for video posts - add interaction policy
+        if (jsonLd.type === "Note" && url.pathname.startsWith("/video/")) {
+          // Add FEP-044f and GoToSocial namespaces to context
           if (Array.isArray(jsonLd["@context"])) {
             jsonLd["@context"].push({
+              quote: {
+                "@id": "https://w3id.org/fep/044f#quote",
+                "@type": "@id",
+              },
+              quoteAuthorization: {
+                "@id": "https://w3id.org/fep/044f#quoteAuthorization",
+                "@type": "@id",
+              },
               gotosocial: "https://gotosocial.org/ns#",
             });
           }
@@ -106,13 +117,57 @@ function integrateFederation<TContextData>(
             },
           };
 
+          modified = true;
+        }
+
+        // Handle QuoteAuthorization stamps at /users/{identifier}/stamps/{stampId}
+        if (jsonLd.type === "Activity" && url.pathname.includes("/stamps/")) {
+          // Transform the generic Activity into a QuoteAuthorization object
+          // Fetch the authorization data from database
+          const stampId = jsonLd.id as string;
+
+          // Dynamically import to avoid circular dependencies
+          const { quoteAuthQueries } = await import("@/util/databaseD1");
+          const auth = (await quoteAuthQueries.getByStampId.get(stampId)) as
+            | import("@/util/databaseD1").QuoteAuthorization
+            | undefined;
+
+          if (auth) {
+            // Replace the Activity with a QuoteAuthorization object
+            jsonLd["@context"] = [
+              "https://www.w3.org/ns/activitystreams",
+              {
+                QuoteAuthorization:
+                  "https://w3id.org/fep/044f#QuoteAuthorization",
+                gts: "https://gotosocial.org/ns#",
+                interactingObject: {
+                  "@id": "gts:interactingObject",
+                  "@type": "@id",
+                },
+                interactionTarget: {
+                  "@id": "gts:interactionTarget",
+                  "@type": "@id",
+                },
+              },
+            ];
+            jsonLd.type = "QuoteAuthorization";
+            // Use attributedTo instead of actor per FEP-044f spec
+            jsonLd.attributedTo = jsonLd.actor;
+            delete jsonLd.actor;
+            jsonLd.interactingObject = auth.quote_post_uri;
+            jsonLd.interactionTarget = auth.quoted_object_uri;
+            modified = true;
+          }
+        }
+
+        if (modified) {
           return new Response(JSON.stringify(jsonLd), {
             status: response.status,
             headers: response.headers,
           });
         }
       } catch (error) {
-        console.error("Error adding interaction policy:", error);
+        console.error("Error intercepting federation response:", error);
         // Fall through to return original response
       }
     }

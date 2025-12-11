@@ -145,6 +145,14 @@ export interface OAuthToken {
   expires_at: string | null;
 }
 
+export interface QuoteAuthorization {
+  id: number;
+  stamp_id: string;
+  quote_post_uri: string;
+  quoted_object_uri: string;
+  created_at: string;
+}
+
 /**
  * Helper to create a query executor
  */
@@ -699,6 +707,26 @@ export const oauthTokenQueries = {
     FROM oauth_tokens 
     WHERE expires_at IS NULL OR datetime(expires_at) >= datetime('now')
   `),
+};
+
+// Quote authorization operations (FEP-044f)
+export const quoteAuthQueries = {
+  create: createQueryExecutor(`
+    INSERT INTO quote_authorizations (stamp_id, quote_post_uri, quoted_object_uri)
+    VALUES (?, ?, ?)
+  `),
+
+  getByStampId: createQueryExecutor(
+    "SELECT * FROM quote_authorizations WHERE stamp_id = ?",
+  ),
+
+  getByQuotePostUri: createQueryExecutor(
+    "SELECT * FROM quote_authorizations WHERE quote_post_uri = ?",
+  ),
+
+  delete: createQueryExecutor(
+    "DELETE FROM quote_authorizations WHERE stamp_id = ?",
+  ),
 };
 
 /**
