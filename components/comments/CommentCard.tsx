@@ -70,7 +70,7 @@ export default function CommentCard({ reply }: CommentCardProps) {
           rel="noopener noreferrer"
           className="text-xs text-muted-foreground hover:underline"
         >
-          View on Fediverse →
+          Open original page →
         </a>
       </CardFooter>
     </Card>
