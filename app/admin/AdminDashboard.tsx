@@ -297,7 +297,7 @@ export default function AdminDashboard() {
                                   {video.file_size > 200_000_000 && (
                                     <span className="ml-2">
                                       Too large to embed on Mastodon, only video
-                                      link is shared. (Max: 200 MB)
+                                      link is shared. (Max: 100 MB)
                                     </span>
                                   )}
                                 </p>
@@ -469,7 +469,9 @@ export default function AdminDashboard() {
                                       variant="secondary"
                                       size="sm"
                                       className="flex-shrink-0"
-                                      disabled={publishingPostId === video.post!.id}
+                                      disabled={
+                                        publishingPostId === video.post!.id
+                                      }
                                     >
                                       {publishingPostId === video.post!.id ? (
                                         <>
@@ -528,7 +530,9 @@ export default function AdminDashboard() {
                                     variant="default"
                                     size="sm"
                                     className="flex-shrink-0"
-                                    disabled={publishingPostId === video.post!.id}
+                                    disabled={
+                                      publishingPostId === video.post!.id
+                                    }
                                   >
                                     {publishingPostId === video.post!.id ? (
                                       <>
