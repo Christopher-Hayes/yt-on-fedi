@@ -506,15 +506,35 @@ if (!globalForFederation.federationInitialized) {
                 );
 
                 // Send Accept activity with the stamp as result
+                // Mastodon expects object to match QuoteRequest structure for quote_from_request_json lookup
                 const acceptId = `https://${SERVER_DOMAIN}/activities/accept-${Date.now()}`;
+
+                // Create a plain object for the Accept's object property
+                const acceptObject = {
+                  "@context": "https://www.w3.org/ns/activitystreams",
+                  type: "QuoteRequest",
+                  id: quotePostUri, // The Create activity / quoting post ID
+                  actor: actor.id?.href || "",
+                  object: quoteUri, // The quoted status URI (our post)
+                  instrument: quotePostUri, // The quoting status URI (their post)
+                };
 
                 const accept = new Accept({
                   id: new URL(acceptId),
                   actor: ctx.getActorUri(user.username),
                   to: actor.id,
-                  object: create,
+                  object: acceptObject as unknown as URL, // Cast to satisfy TypeScript
                   result: new URL(stampId), // FEP-044f: MUST include result pointing to QuoteAuthorization
                 });
+
+                // Debug: Log the Accept activity JSON to verify structure
+                const acceptJson = await accept.toJsonLd({
+                  contextLoader: ctx.documentLoader,
+                });
+                console.log(
+                  "🔍 [DEBUG] Accept activity JSON:",
+                  JSON.stringify(acceptJson, null, 2),
+                );
 
                 await ctx.sendActivity(
                   { identifier: user.username },
