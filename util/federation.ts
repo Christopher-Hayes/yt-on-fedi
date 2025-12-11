@@ -647,7 +647,6 @@ if (!globalForFederation.federationInitialized) {
         );
 
         // Send Accept activity with the stamp as result
-        // We need to manually construct this because Fedify doesn't support the result property yet
         const acceptId = `https://${SERVER_DOMAIN}/activities/accept-${Date.now()}`;
 
         // Get the actor's inbox
@@ -657,13 +656,18 @@ if (!globalForFederation.federationInitialized) {
           return;
         }
 
-        // For now, send a standard Accept activity
-        // TODO: Properly implement result property - may need to intercept outgoing activities
-        // or manually sign and send with HTTP Signatures
+        console.log(
+          `📤 [INBOX] Sending Accept with result: ${stampId} to ${inbox.href}`,
+        );
+
+        // Send Accept activity with the result property pointing to the QuoteAuthorization stamp
+        // This is REQUIRED by FEP-044f spec
         const accept = new Accept({
           id: new URL(acceptId),
           actor: ctx.getActorUri(user.username),
+          to: actor.id,
           object: activity,
+          result: new URL(stampId), // FEP-044f: MUST include result pointing to QuoteAuthorization
         });
 
         await ctx.sendActivity({ identifier: user.username }, actor, accept, {

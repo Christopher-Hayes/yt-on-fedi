@@ -65,7 +65,11 @@
 - Handle incoming Create activities (replies/comments) and store in database
 - Outbox serves published posts as ActivityPub Create activities
 - Posts federate with Note objects + Video attachments
-- **Quote Support**: All posts include GoToSocial interaction policies allowing quotes (FEP-044f)
+- **Quote Support**: All posts include FEP-044f interaction policies allowing quotes
+- Adds `interactionPolicy.canQuote.automaticApproval: ["Public"]` to all Note objects
+- Provides QuoteAuthorization stamps at `/users/{id}/stamps/{stampId}` for verification
+- Handles QuoteRequest activities and sends Accept with `result` property
+- Fully compliant with FEP-044f specification
 - See `util/federation.ts` and `app/[fedify]/[[...catchAll]]/route.ts` for implementation
 
 **Important Patterns**:
