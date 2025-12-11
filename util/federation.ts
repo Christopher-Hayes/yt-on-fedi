@@ -439,38 +439,111 @@ if (!globalForFederation.federationInitialized) {
         // Check for quote posts (FEP-044f with automaticApproval)
         // When automaticApproval is set to "Public", Mastodon sends a direct Create
         // with a Note containing quoteUri/quoteUrl instead of sending a QuoteRequest
-        const noteData = (await note.toJsonLd()) as Record<string, unknown>;
-        const quoteUri = ((
-          noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
-            | { "@id": string }[]
-            | undefined
-        )?.[0]?.["@id"] ||
-          (
-            noteData["https://www.w3.org/ns/activitystreams#quoteUrl"] as
+        try {
+          const noteData = (await note.toJsonLd()) as Record<string, unknown>;
+          const quoteUri = ((
+            noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
               | { "@id": string }[]
               | undefined
           )?.[0]?.["@id"] ||
-          (noteData.quoteUri as string | undefined) ||
-          (noteData.quoteUrl as string | undefined)) as string | undefined;
+            (
+              noteData["https://www.w3.org/ns/activitystreams#quoteUrl"] as
+                | { "@id": string }[]
+                | undefined
+            )?.[0]?.["@id"] ||
+            (noteData.quoteUri as string | undefined) ||
+            (noteData.quoteUrl as string | undefined)) as string | undefined;
 
-        if (quoteUri) {
-          console.log("📥 [INBOX] Note is a quote post:", quoteUri);
-          // Check if this is quoting one of our posts
-          const post = (await postQueries.getByApId.get(quoteUri)) as
-            | Post
-            | undefined;
-          if (post) {
-            console.log(`📥 [INBOX] Quote is of our post ID: ${post.id}`);
-            console.log(
-              "📥 [INBOX] Automatically approved due to automaticApproval: Public",
-            );
-            // With automaticApproval, no further action needed - the quote is implicitly authorized
-          } else {
-            console.log(
-              `📥 [INBOX] Quote is not of our content: ${quoteUri}, skipping`,
-            );
+          if (quoteUri) {
+            console.log("📥 [INBOX] Note is a quote post:", quoteUri);
+            // Check if this is quoting one of our posts
+            const post = (await postQueries.getByApId.get(quoteUri)) as
+              | Post
+              | undefined;
+            if (post) {
+              console.log(`📥 [INBOX] Quote is of our post ID: ${post.id}`);
+              console.log(
+                "📥 [INBOX] Automatically approved due to automaticApproval: Public",
+              );
+
+              // Even with automaticApproval, Mastodon needs a QuoteAuthorization stamp
+              // to display the quote. We need to proactively send an Accept activity.
+              try {
+                const user = (await userQueries.get.get()) as User | undefined;
+                if (!user) {
+                  console.error("❌ [INBOX] No user found in database");
+                  return;
+                }
+
+                // Get the actor who created the quote
+                const actor = await create.getActor(ctx);
+                if (!actor) {
+                  console.error(
+                    "❌ [INBOX] Could not retrieve actor for quote",
+                  );
+                  return;
+                }
+
+                // Generate a unique stamp ID
+                const stampId = `https://${SERVER_DOMAIN}/users/${user.username}/stamps/${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
+                // Get the quote post URI (the Note ID)
+                const quotePostUri = note.id?.href;
+                if (!quotePostUri) {
+                  console.error("❌ [INBOX] Quote Note missing ID");
+                  return;
+                }
+
+                // Store the authorization in database
+                const result = await quoteAuthQueries.create.run(
+                  stampId,
+                  quotePostUri,
+                  quoteUri,
+                );
+
+                console.log(
+                  `✅ [INBOX] Created QuoteAuthorization stamp: ${stampId} (changes: ${result.changes})`,
+                );
+
+                // Send Accept activity with the stamp as result
+                const acceptId = `https://${SERVER_DOMAIN}/activities/accept-${Date.now()}`;
+
+                const accept = new Accept({
+                  id: new URL(acceptId),
+                  actor: ctx.getActorUri(user.username),
+                  to: actor.id,
+                  object: create,
+                  result: new URL(stampId), // FEP-044f: MUST include result pointing to QuoteAuthorization
+                });
+
+                await ctx.sendActivity(
+                  { identifier: user.username },
+                  actor,
+                  accept,
+                  {
+                    immediate: true,
+                  },
+                );
+
+                console.log(
+                  `✅ [INBOX] Sent Accept with stamp to ${actor.id?.href}`,
+                );
+              } catch (error) {
+                console.error(
+                  "❌ [INBOX] Error sending Accept for quote:",
+                  error,
+                );
+              }
+            } else {
+              console.log(
+                `📥 [INBOX] Quote is not of our content: ${quoteUri}, skipping`,
+              );
+            }
+            return;
           }
-          return;
+        } catch (error) {
+          console.error("❌ [INBOX] Error checking for quote post:", error);
+          // Continue to check if it's a reply instead
         }
 
         if (!inReplyToId) {
