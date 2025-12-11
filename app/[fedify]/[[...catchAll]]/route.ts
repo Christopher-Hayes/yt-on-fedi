@@ -142,41 +142,10 @@ function integrateFederation<TContextData>(
             },
           };
 
-          // Check if there's a QuoteAuthorization stamp for this post
-          // This allows Mastodon to discover the stamp when they refetch the quoted post
-          try {
-            const postId = jsonLd.id as string;
-            const { quoteAuthQueries } = await import("@/util/databaseD1");
-
-            // Get all stamps where this post is the quoted object
-            const stamps = (await quoteAuthQueries.getByQuotedObjectUri.all(
-              postId,
-            )) as unknown[];
-
-            console.log(`🔍 [ROUTE] Looking for stamps for post: ${postId}`);
-            console.log(`🔍 [ROUTE] Found ${stamps?.length || 0} stamps`);
-
-            // If there are stamps, include the first one
-            // Note: In reality, each quote post should have its own stamp,
-            // but Mastodon might refetch without context of which quote
-            if (stamps && stamps.length > 0) {
-              const stamp =
-                stamps[0] as import("@/util/databaseD1").QuoteAuthorization;
-              jsonLd.quoteAuthorization = stamp.stamp_id;
-              console.log(
-                `🔍 [ROUTE] Added quoteAuthorization to ${postId}: ${stamp.stamp_id}`,
-              );
-              console.log(
-                `🔍 [ROUTE] Full stamp:`,
-                JSON.stringify(stamp, null, 2),
-              );
-            } else {
-              console.log(`🔍 [ROUTE] No stamps found for this post`);
-            }
-          } catch (error) {
-            console.error("Error fetching quote authorizations:", error);
-            // Non-fatal, continue without quoteAuthorization
-          }
+          // Note: We do NOT add quoteAuthorization to our quoted post.
+          // Per FEP-044f, the quoteAuthorization property belongs on the
+          // quoting post (which Mastodon controls), not the quoted post (which we control).
+          // Mastodon adds it to their own post after receiving our Accept activity.
 
           console.log(`🔍 [ROUTE] Final Note JSON being returned:`);
           console.log(JSON.stringify(jsonLd, null, 2));

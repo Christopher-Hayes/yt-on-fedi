@@ -555,49 +555,45 @@ if (!globalForFederation.federationInitialized) {
                 );
 
                 // Get the actor's inbox URI
-                const actorInboxId = actor.inboxId;
+                // Try shared inbox first (for better delivery), fall back to personal inbox
+                const actorInboxId =
+                  actor.endpoints?.sharedInbox ?? actor.inboxId;
                 if (!actorInboxId) {
                   console.error("❌ [INBOX] Actor has no inbox URI");
                   return;
                 }
 
-                console.log(
-                  `📤 [INBOX] Actor inbox: ${actorInboxId.href}`,
-                );
+                console.log(`📤 [INBOX] Actor inbox: ${actorInboxId.href}`);
 
                 try {
-                  // Per FEP-044f, the Accept's object should be the full Create activity
-                  // with the embedded Note (not just IDs)
-                  const createJsonLd = (await create.toJsonLd({
-                    contextLoader: ctx.documentLoader,
-                  })) as Record<string, unknown>;
+                  // Per Mastodon's implementation, the Accept's object should be a QuoteRequest
+                  // (not the full Create activity) with simplified object and instrument fields
+                  const quoteRequest = {
+                    type: "QuoteRequest",
+                    id: `${note.id?.href}/quote`, // Generate a QuoteRequest ID
+                    actor: actor.id?.href,
+                    object: quoteUri, // The quoted post URI (our post)
+                    instrument: note.id?.href, // The quoting post URI (Mastodon's post)
+                  };
 
-                  // Get the Note's JSON-LD as well
-                  const noteJsonLd = (await note.toJsonLd({
-                    contextLoader: ctx.documentLoader,
-                  })) as Record<string, unknown>;
-
-                  // Embed the Note in the Create activity's object field
-                  createJsonLd.object = noteJsonLd;
-
-                  // Simplify the instrument to just the Note ID (per FEP example)
-                  if (note.id) {
-                    createJsonLd.instrument = note.id.href;
-                  }
-
-                  // Construct the Accept activity manually to match FEP-044f format exactly
+                  // Construct the Accept activity manually to match Mastodon's expectations
                   const acceptJsonLd = {
-                    "@context": "https://www.w3.org/ns/activitystreams",
+                    "@context": [
+                      "https://www.w3.org/ns/activitystreams",
+                      {
+                        QuoteRequest: "https://w3id.org/fep/044f#QuoteRequest",
+                      },
+                    ],
                     type: "Accept",
                     id: `${stampId}/accept`,
                     actor: ctx.getActorUri(user.username).href,
                     to: actor.id?.href,
-                    object: createJsonLd, // Full Create activity with embedded Note
+                    object: quoteRequest, // QuoteRequest, not Create activity
                     result: stampId, // Just the stamp URI string
                   };
 
                   console.log(
-                    "📤 [INBOX] Accept activity (FEP-044f format):",
+                    "📤 [INBOX] Accept activity (QuoteRequest format):",
                     JSON.stringify(acceptJsonLd, null, 2),
                   );
 
@@ -633,9 +629,7 @@ if (!globalForFederation.federationInitialized) {
                   // Send the request
                   const response = await fetch(signedRequest);
 
-                  console.log(
-                    `📤 [INBOX] Response status: ${response.status}`,
-                  );
+                  console.log(`📤 [INBOX] Response status: ${response.status}`);
 
                   if (response.ok) {
                     console.log(
