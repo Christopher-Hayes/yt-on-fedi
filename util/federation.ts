@@ -548,10 +548,10 @@ if (!globalForFederation.federationInitialized) {
                 );
 
                 // Send an Accept activity with the QuoteAuthorization stamp URI to Mastodon's inbox
-                // This proactively delivers the approval instead of waiting for Mastodon to refetch
-                // Per FEP-044f and Mastodon's implementation, the 'result' should be just the stamp URI
+                // Per FEP-044f: The 'result' should be just the stamp URI string
+                // Mastodon will add this to their quoting post's quoteAuthorization property
                 console.log(
-                  "📤 [INBOX] Sending Accept activity with QuoteAuthorization URI to actor's inbox",
+                  "📤 [INBOX] Sending Accept activity with stamp URI to actor's inbox",
                 );
 
                 // Get the actor's inbox URI
@@ -566,24 +566,38 @@ if (!globalForFederation.federationInitialized) {
                 );
 
                 try {
-                  // Create the Accept activity with the stamp URI as the result
-                  // Mastodon expects: result = stamp URI (string), not the full object
-                  const accept = new Accept({
-                    id: new URL(`${stampId}/accept`),
-                    actor: ctx.getActorUri(user.username),
-                    object: create.id ?? note.id,
-                  });
-
-                  // Convert to JSON-LD
-                  const acceptJsonLd = await accept.toJsonLd({
+                  // Per FEP-044f, the Accept's object should be the full Create activity
+                  // with the embedded Note (not just IDs)
+                  const createJsonLd = (await create.toJsonLd({
                     contextLoader: ctx.documentLoader,
-                  });
+                  })) as Record<string, unknown>;
 
-                  // Add the result property with just the stamp URI (as per Mastodon's implementation)
-                  (acceptJsonLd as Record<string, unknown>).result = stampId;
+                  // Get the Note's JSON-LD as well
+                  const noteJsonLd = (await note.toJsonLd({
+                    contextLoader: ctx.documentLoader,
+                  })) as Record<string, unknown>;
+
+                  // Embed the Note in the Create activity's object field
+                  createJsonLd.object = noteJsonLd;
+
+                  // Simplify the instrument to just the Note ID (per FEP example)
+                  if (note.id) {
+                    createJsonLd.instrument = note.id.href;
+                  }
+
+                  // Construct the Accept activity manually to match FEP-044f format exactly
+                  const acceptJsonLd = {
+                    "@context": "https://www.w3.org/ns/activitystreams",
+                    type: "Accept",
+                    id: `${stampId}/accept`,
+                    actor: ctx.getActorUri(user.username).href,
+                    to: actor.id?.href,
+                    object: createJsonLd, // Full Create activity with embedded Note
+                    result: stampId, // Just the stamp URI string
+                  };
 
                   console.log(
-                    "📤 [INBOX] Accept activity being sent:",
+                    "📤 [INBOX] Accept activity (FEP-044f format):",
                     JSON.stringify(acceptJsonLd, null, 2),
                   );
 
@@ -625,7 +639,7 @@ if (!globalForFederation.federationInitialized) {
 
                   if (response.ok) {
                     console.log(
-                      "✅ [INBOX] Accept activity with QuoteAuthorization sent successfully",
+                      "✅ [INBOX] Accept activity sent successfully - Mastodon should update their post with quoteAuthorization",
                     );
                   } else {
                     const errorText = await response.text();
