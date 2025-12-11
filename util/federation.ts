@@ -15,6 +15,7 @@ import {
   importJwk,
   MemoryKvStore,
   Collection,
+  signRequest,
 } from "@fedify/fedify";
 import type { Context } from "@fedify/fedify";
 import { Temporal } from "@js-temporal/polyfill";
@@ -441,11 +442,11 @@ if (!globalForFederation.federationInitialized) {
         // with a Note containing quoteUri/quoteUrl instead of sending a QuoteRequest
         try {
           const noteData = (await note.toJsonLd()) as Record<string, unknown>;
-          
+
           // Log the FULL Note data to understand what Mastodon is sending
           console.log("🔍 [DEBUG] Full Note JSON-LD from Mastodon:");
           console.log(JSON.stringify(noteData, null, 2));
-          
+
           const quoteUri = ((
             noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
               | { "@id": string }[]
@@ -460,10 +461,19 @@ if (!globalForFederation.federationInitialized) {
             (noteData.quoteUrl as string | undefined)) as string | undefined;
 
           console.log("🔍 [DEBUG] Extracted quoteUri:", quoteUri);
-          console.log("🔍 [DEBUG] Note has quote property?", "quote" in noteData);
-          console.log("🔍 [DEBUG] Note has quoteAuthorization property?", "quoteAuthorization" in noteData);
+          console.log(
+            "🔍 [DEBUG] Note has quote property?",
+            "quote" in noteData,
+          );
+          console.log(
+            "🔍 [DEBUG] Note has quoteAuthorization property?",
+            "quoteAuthorization" in noteData,
+          );
           if (noteData.quoteAuthorization) {
-            console.log("🔍 [DEBUG] quoteAuthorization value:", noteData.quoteAuthorization);
+            console.log(
+              "🔍 [DEBUG] quoteAuthorization value:",
+              noteData.quoteAuthorization,
+            );
           }
 
           if (quoteUri) {
@@ -520,21 +530,119 @@ if (!globalForFederation.federationInitialized) {
                 console.log(`  - stampId: ${stampId}`);
                 console.log(`  - quotePostUri (their post): ${quotePostUri}`);
                 console.log(`  - quoteUri (our post): ${quoteUri}`);
-                
+
                 // Verify the stamp was stored
-                const storedStamp = await quoteAuthQueries.getByStampId.get(stampId);
-                console.log(`🔍 [DEBUG] Stamp stored in DB:`, JSON.stringify(storedStamp, null, 2));
-                
-                // Check if we can find it by quoted object URI
-                const stampsByQuoted = await quoteAuthQueries.getByQuotedObjectUri.all(quoteUri);
-                console.log(`🔍 [DEBUG] Stamps found by quoted URI (${quoteUri}):`, stampsByQuoted?.length || 0);
-                
+                const storedStamp =
+                  await quoteAuthQueries.getByStampId.get(stampId);
                 console.log(
-                  "ℹ️ [INBOX] Stamp created - When Mastodon refetches our post, it will include quoteAuthorization",
+                  `🔍 [DEBUG] Stamp stored in DB:`,
+                  JSON.stringify(storedStamp, null, 2),
                 );
+
+                // Check if we can find it by quoted object URI
+                const stampsByQuoted =
+                  await quoteAuthQueries.getByQuotedObjectUri.all(quoteUri);
+                console.log(
+                  `🔍 [DEBUG] Stamps found by quoted URI (${quoteUri}):`,
+                  stampsByQuoted?.length || 0,
+                );
+
+                // Send an Accept activity with the QuoteAuthorization stamp URI to Mastodon's inbox
+                // This proactively delivers the approval instead of waiting for Mastodon to refetch
+                // Per FEP-044f and Mastodon's implementation, the 'result' should be just the stamp URI
+                console.log(
+                  "📤 [INBOX] Sending Accept activity with QuoteAuthorization URI to actor's inbox",
+                );
+
+                // Get the actor's inbox URI
+                const actorInboxId = actor.inboxId;
+                if (!actorInboxId) {
+                  console.error("❌ [INBOX] Actor has no inbox URI");
+                  return;
+                }
+
+                console.log(
+                  `📤 [INBOX] Actor inbox: ${actorInboxId.href}`,
+                );
+
+                try {
+                  // Create the Accept activity with the stamp URI as the result
+                  // Mastodon expects: result = stamp URI (string), not the full object
+                  const accept = new Accept({
+                    id: new URL(`${stampId}/accept`),
+                    actor: ctx.getActorUri(user.username),
+                    object: create.id ?? note.id,
+                  });
+
+                  // Convert to JSON-LD
+                  const acceptJsonLd = await accept.toJsonLd({
+                    contextLoader: ctx.documentLoader,
+                  });
+
+                  // Add the result property with just the stamp URI (as per Mastodon's implementation)
+                  (acceptJsonLd as Record<string, unknown>).result = stampId;
+
+                  console.log(
+                    "📤 [INBOX] Accept activity being sent:",
+                    JSON.stringify(acceptJsonLd, null, 2),
+                  );
+
+                  // Sign and send the activity manually
+                  const keyPairs = await ctx.getActorKeyPairs(user.username);
+                  if (keyPairs.length === 0) {
+                    console.error("❌ [INBOX] No key pairs found for actor");
+                    return;
+                  }
+
+                  // Create a signed HTTP request
+                  const body = JSON.stringify(acceptJsonLd);
+                  const request = new Request(actorInboxId.href, {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/activity+json",
+                      Accept: "application/activity+json",
+                    },
+                    body,
+                  });
+
+                  // Sign the request using the first key pair
+                  const signedRequest = await signRequest(
+                    request,
+                    keyPairs[0].privateKey,
+                    ctx.getActorUri(user.username),
+                  );
+
+                  console.log(
+                    `📤 [INBOX] Sending signed Accept to ${actorInboxId.href}`,
+                  );
+
+                  // Send the request
+                  const response = await fetch(signedRequest);
+
+                  console.log(
+                    `📤 [INBOX] Response status: ${response.status}`,
+                  );
+
+                  if (response.ok) {
+                    console.log(
+                      "✅ [INBOX] Accept activity with QuoteAuthorization sent successfully",
+                    );
+                  } else {
+                    const errorText = await response.text();
+                    console.error(
+                      `❌ [INBOX] Failed to send Accept: ${response.status} ${response.statusText}`,
+                    );
+                    console.error(`❌ [INBOX] Error response: ${errorText}`);
+                  }
+                } catch (sendError) {
+                  console.error(
+                    "❌ [INBOX] Error sending Accept activity:",
+                    sendError,
+                  );
+                }
               } catch (error) {
                 console.error(
-                  "❌ [INBOX] Error sending Accept for quote:",
+                  "❌ [INBOX] Error processing quote authorization:",
                   error,
                 );
               }

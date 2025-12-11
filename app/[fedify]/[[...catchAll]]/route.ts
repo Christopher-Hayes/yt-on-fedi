@@ -80,7 +80,9 @@ function integrateFederation<TContextData>(
       },
     });
 
-    console.log(`🌐 [FEDERATION ROUTE] Response status before interception: ${response.status}`);
+    console.log(
+      `🌐 [FEDERATION ROUTE] Response status before interception: ${response.status}`,
+    );
 
     // Intercept responses to add FEP-044f quote post support
     // 1. Add interaction policy to Note objects (tells Mastodon quotes are allowed)
@@ -89,9 +91,13 @@ function integrateFederation<TContextData>(
     const shouldIntercept =
       url.pathname.startsWith("/video/") || url.pathname.includes("/stamps/");
 
-    console.log(`🔍 [ROUTE] Should intercept: ${shouldIntercept} (path: ${url.pathname})`);
+    console.log(
+      `🔍 [ROUTE] Should intercept: ${shouldIntercept} (path: ${url.pathname})`,
+    );
     console.log(`🔍 [ROUTE] Response status: ${response.status}`);
-    console.log(`🔍 [ROUTE] Content-Type: ${response.headers.get("content-type")}`);
+    console.log(
+      `🔍 [ROUTE] Content-Type: ${response.headers.get("content-type")}`,
+    );
 
     if (
       shouldIntercept &&
@@ -160,7 +166,10 @@ function integrateFederation<TContextData>(
               console.log(
                 `🔍 [ROUTE] Added quoteAuthorization to ${postId}: ${stamp.stamp_id}`,
               );
-              console.log(`🔍 [ROUTE] Full stamp:`, JSON.stringify(stamp, null, 2));
+              console.log(
+                `🔍 [ROUTE] Full stamp:`,
+                JSON.stringify(stamp, null, 2),
+              );
             } else {
               console.log(`🔍 [ROUTE] No stamps found for this post`);
             }

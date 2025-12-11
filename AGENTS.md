@@ -68,12 +68,13 @@
 
 **Quote Support (FEP-044f)**:
 - All posts include `interactionPolicy.canQuote.automaticApproval: ["Public"]` policy
-- **With automaticApproval**: Mastodon sends direct Create activity with Note containing `quoteUri`/`quoteUrl`
-- **Without automaticApproval**: Would send QuoteRequest → server responds Accept with `result` → QuoteAuthorization stamp
-- Since we use automaticApproval, quotes are **implicitly authorized** - no request/accept flow needed
+- **Flow**: Mastodon sends Create activity with Note containing `quoteUri`/`quoteUrl` → Server creates QuoteAuthorization stamp in database → Server sends Accept activity with stamp URI in `result` field to Mastodon's inbox
+- **Accept Activity**: Contains `result` with the stamp URI (not the full object) - Mastodon uses this to update the quote status immediately
 - Server recognizes quote posts by checking for `quoteUri`/`quoteUrl` properties in Note objects
-- Validates quotes are of our content and logs automatic approval
-- See `util/federation.ts` (Create handler ~line 440) and `app/[fedify]/[[...catchAll]]/route.ts` for implementation
+- Validates quotes are of our content and creates authorization stamp with unique ID
+- Stamp is accessible at `/users/{username}/stamps/{stampId}` endpoint
+- See `util/federation.ts` (Create handler ~line 440) for incoming quotes and Accept sending
+- See `app/[fedify]/[[...catchAll]]/route.ts` for stamp endpoint and response interception
 
 **Important Patterns**:
 - Always pass `{ documentLoader }` to async Fedify methods
