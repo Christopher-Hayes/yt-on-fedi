@@ -440,15 +440,18 @@ if (!globalForFederation.federationInitialized) {
         // When automaticApproval is set to "Public", Mastodon sends a direct Create
         // with a Note containing quoteUri/quoteUrl instead of sending a QuoteRequest
         const noteData = (await note.toJsonLd()) as Record<string, unknown>;
-        const quoteUri =
-          ((noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
+        const quoteUri = ((
+          noteData["https://www.w3.org/ns/activitystreams#quoteUri"] as
             | { "@id": string }[]
-            | undefined)?.[0]?.["@id"] ||
-            (noteData["https://www.w3.org/ns/activitystreams#quoteUrl"] as
+            | undefined
+        )?.[0]?.["@id"] ||
+          (
+            noteData["https://www.w3.org/ns/activitystreams#quoteUrl"] as
               | { "@id": string }[]
-              | undefined)?.[0]?.["@id"] ||
-            (noteData.quoteUri as string | undefined) ||
-            (noteData.quoteUrl as string | undefined)) as string | undefined;
+              | undefined
+          )?.[0]?.["@id"] ||
+          (noteData.quoteUri as string | undefined) ||
+          (noteData.quoteUrl as string | undefined)) as string | undefined;
 
         if (quoteUri) {
           console.log("📥 [INBOX] Note is a quote post:", quoteUri);
