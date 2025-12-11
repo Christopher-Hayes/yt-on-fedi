@@ -33,6 +33,11 @@ if (COOKIES_FILE && COOKIES_BROWSER) {
 // Maximum file size for Mastodon video embeds (100 MB)
 const MAX_MASTODON_VIDEO_SIZE = 100 * 1024 * 1024;
 
+// Maximum original video size to attempt compression (200 MB)
+// Videos larger than this are unlikely to compress below 100 MB at 720p
+// Typical compression ratio is 30-40%, so 200 MB * 0.4 = 80 MB (safe margin)
+const MAX_ORIGINAL_SIZE_FOR_COMPRESSION = 200 * 1024 * 1024;
+
 /**
  * Get cookie options for yt-dlp
  * Supports either cookies file path or browser cookie extraction
@@ -568,15 +573,38 @@ export async function downloadVideo(
     // Update progress after HD upload complete (50%)
     await videoQueries.updateProgress.run(50, videoId);
 
+    // Get file size of original HD video to determine if compression is worthwhile
+    const originalFileSize = fs.statSync(outputPath).size;
+    const originalFileSizeMB = Math.round(originalFileSize / 1024 / 1024);
+    console.log(`📊 Original HD video size: ${originalFileSizeMB} MB`);
+
     // Try to create 720p compressed version for Mastodon embeds
+    // Skip compression if original file is too large (unlikely to compress below 100 MB)
     const compressed720pPath = path.join(
       TEMP_VIDEOS_DIR,
       `${youtubeId}_720p.mp4`,
     );
-    const compressedVideoPath = await compressVideoFor720p(
-      outputPath,
-      compressed720pPath,
-    );
+    let compressedVideoPath: string | null = null;
+
+    if (originalFileSize > MAX_ORIGINAL_SIZE_FOR_COMPRESSION) {
+      const maxSizeMB = Math.round(
+        MAX_ORIGINAL_SIZE_FOR_COMPRESSION / 1024 / 1024,
+      );
+      console.log(
+        `⏭️  Skipping 720p compression: original file (${originalFileSizeMB} MB) exceeds threshold (${maxSizeMB} MB)`,
+      );
+      console.log(
+        `   Videos larger than ${maxSizeMB} MB are unlikely to compress below 100 MB at 720p`,
+      );
+    } else {
+      console.log(
+        `🔄 Original file size (${originalFileSizeMB} MB) is within compression threshold, attempting 720p compression...`,
+      );
+      compressedVideoPath = await compressVideoFor720p(
+        outputPath,
+        compressed720pPath,
+      );
+    }
 
     let embedCloudflareUid: string | null = null;
     let embedMp4Url: string | null = null;
@@ -651,11 +679,6 @@ export async function downloadVideo(
     await videoQueries.updateProgress.run(85, videoId);
     console.log(`✅ Subtitles processed`);
 
-    // Get file size of original HD video
-    const fileSize = fs.statSync(outputPath).size;
-    const fileSizeMB = Math.round(fileSize / 1024 / 1024);
-    console.log(`� Original HD video size: ${fileSizeMB} MB`);
-
     await videoQueries.updateProgress.run(90, videoId);
 
     // Update database with Cloudflare Stream info (HD version)
@@ -677,9 +700,9 @@ export async function downloadVideo(
       console.log(`✅ Stored embed video info for Mastodon embeds`);
     }
 
-    // Update database with file size (HD version)
-    await videoQueries.updateFileSize.run(fileSize, videoId);
-    console.log(`✅ Stored HD file size: ${fileSizeMB} MB`);
+    // Update database with file size (HD version) - use previously calculated value
+    await videoQueries.updateFileSize.run(originalFileSize, videoId);
+    console.log(`✅ Stored HD file size: ${originalFileSizeMB} MB`);
 
     await videoQueries.updateProgress.run(100, videoId);
 
