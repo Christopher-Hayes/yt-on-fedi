@@ -77,8 +77,12 @@ function integrateFederation<TContextData>(
     // Intercept responses to add FEP-044f quote post support
     // 1. Add interaction policy to Note objects (tells Mastodon quotes are allowed)
     // 2. Transform Activity objects at /stamps/ paths into QuoteAuthorization objects
-    // 3. Add result property to Accept activities for QuoteRequest responses
+    // Only intercept specific paths to avoid ReadableStream locking issues
+    const shouldIntercept =
+      url.pathname.startsWith("/video/") || url.pathname.includes("/stamps/");
+
     if (
+      shouldIntercept &&
       response.status === 200 &&
       response.headers
         .get("content-type")
