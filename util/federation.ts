@@ -9,6 +9,7 @@ import {
   Note,
   Person,
   Undo,
+  Update,
   createFederation,
   exportJwk,
   generateCryptoKeyPair,
@@ -505,49 +506,68 @@ if (!globalForFederation.federationInitialized) {
                   `✅ [INBOX] Created QuoteAuthorization stamp: ${stampId} (changes: ${result.changes})`,
                 );
 
-                // Send Accept activity with the stamp as result
-                // Mastodon expects object to match QuoteRequest structure for quote_from_request_json lookup
-                const acceptId = `https://${SERVER_DOMAIN}/activities/accept-${Date.now()}`;
+                // Send an Update activity for our quoted post with the quoteAuthorization
+                // This tells Mastodon where to find the authorization stamp
+                try {
+                  // Fetch the full video data for the quoted post
+                  const quotedVideo = (await postQueries.getByVideoId.get(
+                    post.video_id,
+                  )) as (Post & DbVideo) | undefined;
+                  if (!quotedVideo) {
+                    console.error(
+                      "❌ [INBOX] Could not fetch video data for quoted post",
+                    );
+                    return;
+                  }
 
-                // Create a plain object for the Accept's object property
-                const acceptObject = {
-                  "@context": "https://www.w3.org/ns/activitystreams",
-                  type: "QuoteRequest",
-                  id: quotePostUri, // The Create activity / quoting post ID
-                  actor: actor.id?.href || "",
-                  object: quoteUri, // The quoted status URI (our post)
-                  instrument: quotePostUri, // The quoting status URI (their post)
-                };
+                  // Create Note with quoteAuthorization property
+                  const updatedNote = await buildNoteForPost(
+                    ctx,
+                    quotedVideo,
+                    user,
+                  );
 
-                const accept = new Accept({
-                  id: new URL(acceptId),
-                  actor: ctx.getActorUri(user.username),
-                  to: actor.id,
-                  object: acceptObject as unknown as URL, // Cast to satisfy TypeScript
-                  result: new URL(stampId), // FEP-044f: MUST include result pointing to QuoteAuthorization
-                });
+                  // Add quoteAuthorization to the Note's JSON-LD
+                  const noteJson = (await updatedNote.toJsonLd()) as Record<
+                    string,
+                    unknown
+                  >;
+                  noteJson.quoteAuthorization = stampId;
 
-                // Debug: Log the Accept activity JSON to verify structure
-                const acceptJson = await accept.toJsonLd({
-                  contextLoader: ctx.documentLoader,
-                });
-                console.log(
-                  "🔍 [DEBUG] Accept activity JSON:",
-                  JSON.stringify(acceptJson, null, 2),
-                );
+                  console.log(
+                    "🔍 [DEBUG] Sending Update with quoteAuthorization:",
+                    stampId,
+                  );
+                  console.log(
+                    "🔍 [DEBUG] Updated Note JSON:",
+                    JSON.stringify(noteJson, null, 2),
+                  );
 
-                await ctx.sendActivity(
-                  { identifier: user.username },
-                  actor,
-                  accept,
-                  {
-                    immediate: true,
-                  },
-                );
+                  // Send Update activity to the quoter
+                  const updateId = `https://${SERVER_DOMAIN}/activities/update-${Date.now()}`;
+                  const update = new Update({
+                    id: new URL(updateId),
+                    actor: ctx.getActorUri(user.username),
+                    to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+                    object: noteJson as unknown as URL,
+                  });
 
-                console.log(
-                  `✅ [INBOX] Sent Accept with stamp to ${actor.id?.href}`,
-                );
+                  await ctx.sendActivity(
+                    { identifier: user.username },
+                    actor,
+                    update,
+                    { immediate: true },
+                  );
+
+                  console.log(
+                    `✅ [INBOX] Sent Update with quoteAuthorization to ${actor.id?.href}`,
+                  );
+                } catch (error) {
+                  console.error(
+                    "❌ [INBOX] Error sending Update for quote:",
+                    error,
+                  );
+                }
               } catch (error) {
                 console.error(
                   "❌ [INBOX] Error sending Accept for quote:",
