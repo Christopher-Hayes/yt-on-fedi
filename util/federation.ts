@@ -9,7 +9,6 @@ import {
   Note,
   Person,
   Undo,
-  Update,
   createFederation,
   exportJwk,
   generateCryptoKeyPair,
@@ -505,69 +504,9 @@ if (!globalForFederation.federationInitialized) {
                 console.log(
                   `✅ [INBOX] Created QuoteAuthorization stamp: ${stampId} (changes: ${result.changes})`,
                 );
-
-                // Send an Update activity for our quoted post with the quoteAuthorization
-                // This tells Mastodon where to find the authorization stamp
-                try {
-                  // Fetch the full video data for the quoted post
-                  const quotedVideo = (await postQueries.getByVideoId.get(
-                    post.video_id,
-                  )) as (Post & DbVideo) | undefined;
-                  if (!quotedVideo) {
-                    console.error(
-                      "❌ [INBOX] Could not fetch video data for quoted post",
-                    );
-                    return;
-                  }
-
-                  // Create Note with quoteAuthorization property
-                  const updatedNote = await buildNoteForPost(
-                    ctx,
-                    quotedVideo,
-                    user,
-                  );
-
-                  // Add quoteAuthorization to the Note's JSON-LD
-                  const noteJson = (await updatedNote.toJsonLd()) as Record<
-                    string,
-                    unknown
-                  >;
-                  noteJson.quoteAuthorization = stampId;
-
-                  console.log(
-                    "🔍 [DEBUG] Sending Update with quoteAuthorization:",
-                    stampId,
-                  );
-                  console.log(
-                    "🔍 [DEBUG] Updated Note JSON:",
-                    JSON.stringify(noteJson, null, 2),
-                  );
-
-                  // Send Update activity to the quoter
-                  const updateId = `https://${SERVER_DOMAIN}/activities/update-${Date.now()}`;
-                  const update = new Update({
-                    id: new URL(updateId),
-                    actor: ctx.getActorUri(user.username),
-                    to: new URL("https://www.w3.org/ns/activitystreams#Public"),
-                    object: noteJson as unknown as URL,
-                  });
-
-                  await ctx.sendActivity(
-                    { identifier: user.username },
-                    actor,
-                    update,
-                    { immediate: true },
-                  );
-
-                  console.log(
-                    `✅ [INBOX] Sent Update with quoteAuthorization to ${actor.id?.href}`,
-                  );
-                } catch (error) {
-                  console.error(
-                    "❌ [INBOX] Error sending Update for quote:",
-                    error,
-                  );
-                }
+                console.log(
+                  "ℹ️ [INBOX] Stamp created - When Mastodon refetches our post, it will include quoteAuthorization",
+                );
               } catch (error) {
                 console.error(
                   "❌ [INBOX] Error sending Accept for quote:",

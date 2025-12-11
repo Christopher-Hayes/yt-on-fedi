@@ -724,6 +724,10 @@ export const quoteAuthQueries = {
     "SELECT * FROM quote_authorizations WHERE quote_post_uri = ?",
   ),
 
+  getByQuotedObjectUri: createQueryExecutor(
+    "SELECT * FROM quote_authorizations WHERE quoted_object_uri = ?",
+  ),
+
   delete: createQueryExecutor(
     "DELETE FROM quote_authorizations WHERE stamp_id = ?",
   ),
