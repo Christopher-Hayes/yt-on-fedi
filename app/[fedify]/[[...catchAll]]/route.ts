@@ -74,6 +74,48 @@ function integrateFederation<TContextData>(
       },
     });
 
+    // Add GoToSocial interaction policy to Note objects for quote support (FEP-044f)
+    // This is needed because Fedify doesn't yet formally support interaction policies
+    if (
+      response.status === 200 &&
+      response.headers
+        .get("content-type")
+        ?.includes("application/activity+json") &&
+      url.pathname.startsWith("/video/")
+    ) {
+      try {
+        const jsonText = await response.text();
+        const jsonLd = JSON.parse(jsonText);
+
+        // Only add interaction policy to Note objects
+        if (jsonLd.type === "Note") {
+          // Add GoToSocial namespace to context
+          if (Array.isArray(jsonLd["@context"])) {
+            jsonLd["@context"].push({
+              gotosocial: "https://gotosocial.org/ns#",
+            });
+          }
+
+          // Add interaction policy allowing anyone to quote
+          jsonLd["gotosocial:interactionPolicy"] = {
+            "gotosocial:canQuote": {
+              "gotosocial:automaticApproval": [
+                "https://www.w3.org/ns/activitystreams#Public",
+              ],
+            },
+          };
+
+          return new Response(JSON.stringify(jsonLd), {
+            status: response.status,
+            headers: response.headers,
+          });
+        }
+      } catch (error) {
+        console.error("Error adding interaction policy:", error);
+        // Fall through to return original response
+      }
+    }
+
     console.log(`🌐 [FEDERATION ROUTE] Response status: ${response.status}`);
     return response;
   };

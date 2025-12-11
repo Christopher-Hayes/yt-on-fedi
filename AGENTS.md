@@ -65,7 +65,8 @@
 - Handle incoming Create activities (replies/comments) and store in database
 - Outbox serves published posts as ActivityPub Create activities
 - Posts federate with Note objects + Video attachments
-- See `util/federation.ts` for implementation
+- **Quote Support**: All posts include GoToSocial interaction policies allowing quotes (FEP-044f)
+- See `util/federation.ts` and `app/[fedify]/[[...catchAll]]/route.ts` for implementation
 
 **Important Patterns**:
 - Always pass `{ documentLoader }` to async Fedify methods
@@ -73,6 +74,12 @@
 - Handle Follow → auto-send Accept response
 - Handle Create → check for `inReplyTo` to identify comments
 - Handle Undo → process unfollows
+
+**Quote Posts (FEP-044f)**:
+- All Note objects include `gotosocial:interactionPolicy` with `canQuote` sub-policy
+- `automaticApproval` set to `Public` - anyone can quote without permission
+- Implemented via response interception in federation route (since Fedify doesn't formally support this yet)
+- Compatible with Mastodon and GoToSocial's quote implementation
 
 ### Server Actions vs API Routes
 
