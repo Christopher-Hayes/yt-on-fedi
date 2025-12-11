@@ -649,24 +649,124 @@ if (!globalForFederation.federationInitialized) {
                   );
                 }
               } catch (error) {
-                console.error(
-                  "❌ [INBOX] Error processing quote authorization:",
-                  error,
+                  console.error(
+                    "❌ [INBOX] Error processing quote authorization:",
+                    error,
+                  );
+                }
+
+                // Store the quote post as a reply so it shows in the comment section
+                try {
+                  console.log(
+                    "📥 [INBOX] Storing quote post as reply in database...",
+                  );
+
+                  // Get actor information
+                  const actor = await note.getAttribution(ctx);
+                  if (!actor || !(actor instanceof Person)) {
+                    console.error(
+                      "📥 [INBOX] Could not retrieve actor for quote",
+                    );
+                    return;
+                  }
+
+                  const actorId = actor.id?.href;
+                  const actorUrlObj = actor.url;
+                  const actorUrl =
+                    actorUrlObj instanceof URL
+                      ? actorUrlObj.href
+                      : typeof actorUrlObj === "string"
+                        ? actorUrlObj
+                        : actorId;
+                  const actorUsername =
+                    typeof actor.preferredUsername === "string"
+                      ? actor.preferredUsername
+                      : actor.preferredUsername?.toString() || "unknown";
+                  const actorDisplayName =
+                    typeof actor.name === "string"
+                      ? actor.name
+                      : actor.name?.toString() || actorUsername;
+                  const actorAvatarUrl =
+                    (await actor.getIcon())?.url?.href || null;
+
+                  // Get content from the Note
+                  const content = note.content?.toString() || "";
+                  const published =
+                    note.published?.toString() || new Date().toISOString();
+
+                  // Sanitize HTML content
+                  const sanitizedContent =
+                    await import("@/util/sanitize").then((m) =>
+                      m.sanitizeHtml(content),
+                    );
+
+                  const noteId = note.id?.href;
+                  if (!noteId || !actorId || !actorUrl) {
+                    console.error(
+                      "📥 [INBOX] Quote missing required fields:",
+                      {
+                        noteId,
+                        actorId,
+                        actorUrl,
+                      },
+                    );
+                    return;
+                  }
+
+                  // Check if we already have this quote stored
+                  const existingReply =
+                    await replyQueries.getByApId.get(noteId);
+                  if (existingReply) {
+                    console.log(
+                      `📥 [INBOX] Quote already stored: ${noteId}, skipping`,
+                    );
+                    return;
+                  }
+
+                  // Store the quote as a reply
+                  const result = await replyQueries.create.run(
+                    post.id,
+                    noteId,
+                    actorId,
+                    actorUsername,
+                    actorDisplayName,
+                    typeof actorAvatarUrl === "string"
+                      ? actorAvatarUrl
+                      : actorAvatarUrl?.href || null,
+                    actorUrl,
+                    sanitizedContent,
+                    published,
+                  );
+
+                  console.log(
+                    `✅ [INBOX] Stored quote from ${actorUsername} to post ${post.id} (changes: ${result.changes})`,
+                  );
+
+                  // Revalidate the video page to show the new quote
+                  const { revalidatePath } = await import("next/cache");
+                  const videoId = (post as unknown as { video_id: number })
+                    .video_id;
+                  revalidatePath(`/watch/${videoId}`);
+                  console.log(
+                    `🔄 [INBOX] Revalidated /watch/${videoId} to show new quote`,
+                  );
+                } catch (storeError) {
+                  console.error(
+                    "❌ [INBOX] Error storing quote as reply:",
+                    storeError,
+                  );
+                }
+              } else {
+                console.log(
+                  `📥 [INBOX] Quote is not of our content: ${quoteUri}, skipping`,
                 );
               }
-            } else {
-              console.log(
-                `📥 [INBOX] Quote is not of our content: ${quoteUri}, skipping`,
-              );
+              return;
             }
-            return;
-          }
-        } catch (error) {
-          console.error("❌ [INBOX] Error checking for quote post:", error);
-          // Continue to check if it's a reply instead
-        }
-
-        if (!inReplyToId) {
+          } catch (error) {
+            console.error("❌ [INBOX] Error checking for quote post:", error);
+            // Continue to check if it's a reply instead
+          }        if (!inReplyToId) {
           console.log("📥 [INBOX] Note is not a reply or quote, skipping");
           return;
         }
