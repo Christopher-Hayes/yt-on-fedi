@@ -1,4 +1,4 @@
-import { Federation } from "@fedify/fedify";
+import { Federation, PUBLIC_COLLECTION } from "@fedify/fedify";
 import { federation } from "@/util/federation";
 import { getXForwardedRequest } from "x-forwarded-fetch";
 import { webcrypto } from "node:crypto";
@@ -136,9 +136,7 @@ function integrateFederation<TContextData>(
           // Mastodon looks for the plain 'interactionPolicy' property
           jsonLd.interactionPolicy = {
             canQuote: {
-              automaticApproval: [
-                "https://www.w3.org/ns/activitystreams#Public",
-              ],
+              automaticApproval: [PUBLIC_COLLECTION.toString()],
             },
           };
 

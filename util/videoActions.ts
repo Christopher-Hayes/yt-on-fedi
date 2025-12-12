@@ -22,7 +22,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { federation } from "@/util/federation";
-import { Create, Note, Video as FedifyVideo } from "@fedify/fedify";
+import {
+  Create,
+  Note,
+  Video as FedifyVideo,
+  PUBLIC_COLLECTION,
+} from "@fedify/fedify";
 import { Temporal } from "@js-temporal/polyfill";
 
 interface VideoWithPost extends Video {
@@ -383,7 +388,7 @@ export async function publishPost(postId: number) {
         content: publishedPost.content,
         published: publishedInstant,
         attachments: attachments.length > 0 ? attachments : undefined,
-        to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+        to: PUBLIC_COLLECTION,
       });
 
       // Create the Create activity
@@ -394,7 +399,7 @@ export async function publishPost(postId: number) {
         ),
         object: note,
         published: publishedInstant,
-        to: new URL("https://www.w3.org/ns/activitystreams#Public"),
+        to: PUBLIC_COLLECTION,
       });
 
       // Send to all followers
