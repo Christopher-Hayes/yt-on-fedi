@@ -201,6 +201,30 @@ if (!globalForFederation.federationInitialized) {
 
     contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a> - <a href="${post.youtube_url}" target="_blank" rel="nofollow noopener">YouTube link</a></p>`;
 
+    // Add hashtags at the end (first 3 tags from YouTube)
+    if (post.tags) {
+      try {
+        const tagsArray = JSON.parse(post.tags) as string[];
+        const hashtagsToAdd = tagsArray.slice(0, 3);
+        if (hashtagsToAdd.length > 0) {
+          const hashtags = hashtagsToAdd
+            .map((tag) => {
+              // Convert to hashtag format: remove spaces, special chars, capitalize words
+              const cleanTag = tag
+                .replace(/[^\w\s]/g, "")
+                .split(/\s+/)
+                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                .join("");
+              return `#${cleanTag}`;
+            })
+            .join(" ");
+          contentWithLink += `<p>${hashtags}</p>`;
+        }
+      } catch (error) {
+        console.error("Error parsing tags for post:", error);
+      }
+    }
+
     // Create the Note object for the post
     return new Note({
       id: new URL(post.ap_id),
