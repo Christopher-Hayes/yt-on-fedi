@@ -19,13 +19,18 @@ export type VideoStatus =
   | "pending"
   | "downloading"
   | "processing"
+  | "cloudflare_processing"
   | "ready"
   | "error";
 
+export type VideoSourceType = "youtube" | "local" | "url";
+
 export interface Video {
   id: number;
-  youtube_url: string;
-  youtube_id: string;
+  youtube_url: string | null;
+  youtube_id: string | null;
+  source_type: VideoSourceType;
+  source_url: string | null;
   title: string;
   description: string | null;
   thumbnail_url: string | null;
@@ -525,7 +530,7 @@ export const postQueries = {
 
   getByVideoId: createQueryExecutor(`
     SELECT p.id, p.video_id, p.content, p.published_at, p.ap_id, p.ap_url, p.is_published, p.created_at as post_created_at,
-           v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
+           v.youtube_url, v.youtube_id, v.source_type, v.source_url, v.title, v.description, v.thumbnail_url, v.duration, 
            v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
            v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
            v.cloudflare_thumbnail, v.mp4_url, v.cloudflare_stream_id_embed, v.mp4_url_embed, 
@@ -537,7 +542,7 @@ export const postQueries = {
 
   getPublished: createQueryExecutor(`
     SELECT p.id, p.video_id, p.content, p.published_at, p.ap_id, p.ap_url, p.is_published, p.created_at as post_created_at,
-           v.youtube_url, v.youtube_id, v.title, v.description, v.thumbnail_url, v.duration, 
+           v.youtube_url, v.youtube_id, v.source_type, v.source_url, v.title, v.description, v.thumbnail_url, v.duration, 
            v.uploader, v.channel, v.channel_id, v.channel_url, v.channel_avatar_url, v.upload_date, 
            v.file_path, v.file_size, v.cloudflare_uid, v.cloudflare_playback_hls, v.cloudflare_playback_dash, 
            v.cloudflare_thumbnail, v.mp4_url, v.cloudflare_stream_id_embed, v.mp4_url_embed, 

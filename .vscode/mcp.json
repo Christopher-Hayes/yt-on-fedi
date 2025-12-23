@@ -1,9 +1,12 @@
 {
-	"servers": {
-		"shadcn-mcp": {
-			"url": "https://www.shadcn.io/api/mcp",
-			"type": "http"
-		}
-	},
-	"inputs": []
+  "servers": {
+    "shadcn": {
+      "command": "npx",
+      "args": [
+        "shadcn@latest",
+        "mcp"
+      ]
+    }
+  },
+  "inputs": []
 }

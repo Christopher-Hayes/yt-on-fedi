@@ -199,7 +199,14 @@ if (!globalForFederation.federationInitialized) {
       contentWithLink += "<p>Video too large to attach to toot.</p>";
     }
 
-    contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a> - <a href="${post.youtube_url}" target="_blank" rel="nofollow noopener">YouTube link</a></p>`;
+    // Add links based on source type
+    if (post.source_type === "youtube" && post.youtube_url) {
+      contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a> - <a href="${post.youtube_url}" target="_blank" rel="nofollow noopener">YouTube link</a></p>`;
+    } else if (post.source_type === "url" && post.source_url) {
+      contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a> - <a href="${post.source_url}" target="_blank" rel="nofollow noopener">Source video</a></p>`;
+    } else {
+      contentWithLink += `<p><a href="${webPlayerUrl}" target="_blank" rel="nofollow noopener">Private web player</a></p>`;
+    }
 
     // Add hashtags at the end (first 3 tags from YouTube)
     if (post.tags) {

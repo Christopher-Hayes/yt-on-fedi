@@ -112,45 +112,80 @@ export default async function VideoPage({ params }: Props) {
         {/* Title and Date row */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
           <h1 className="text-2xl md:text-3xl font-bold flex-1">
-            <a
-              href={video.youtube_url ?? "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline"
-            >
-              {video.title}
-            </a>
-          </h1>
-        </div>
-
-        {/* YouTube Uploader/Channel Info */}
-        <div className="flex items-center gap-3 mb-8">
-          <a
-            href={video.channel_url ?? "#"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:underline"
-          >
-            <ChannelAvatar
-              channelAvatarUrl={video.channel_avatar_url}
-              uploaderName={video.uploader}
-              channelName={video.channel}
-            />
-          </a>
-          <div>
-            <div className="font-semibold text-base">
+            {video.source_type === "youtube" && video.youtube_url ? (
               <a
-                href={video.channel_url ?? "#"}
+                href={video.youtube_url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"
               >
-                {video.uploader || video.channel || "YouTube Channel"}
+                {video.title}
               </a>
-            </div>
-            <div className="text-sm text-muted-foreground">YouTube Creator</div>
-          </div>
+            ) : (
+              <span>{video.title}</span>
+            )}
+          </h1>
         </div>
+
+        {/* YouTube Uploader/Channel Info or Source Info */}
+        {video.source_type === "youtube" ? (
+          <div className="flex items-center gap-3 mb-8">
+            <a
+              href={video.channel_url ?? "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              <ChannelAvatar
+                channelAvatarUrl={video.channel_avatar_url}
+                uploaderName={video.uploader}
+                channelName={video.channel}
+              />
+            </a>
+            <div>
+              <div className="font-semibold text-base">
+                <a
+                  href={video.channel_url ?? "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline"
+                >
+                  {video.uploader || video.channel || "YouTube Channel"}
+                </a>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                YouTube Creator
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-6">
+            <div className="text-sm text-muted-foreground">
+              {video.source_type === "url" ? (
+                <>
+                  <span className="opacity-70">
+                    Uploaded from direct video URL
+                  </span>
+                  {video.source_url && (
+                    <>
+                      {" · "}
+                      <a
+                        href={video.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline text-primary"
+                      >
+                        View source
+                      </a>
+                    </>
+                  )}
+                </>
+              ) : (
+                <span className="opacity-70">Uploaded from local file</span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Video Description */}
         {video.description && (
@@ -159,31 +194,33 @@ export default async function VideoPage({ params }: Props) {
               description={video.description}
               className="grow w-full max-w-screen-md"
             />
-            {/* small stats block */}
-            <div className="shrink-0 text-sm text-muted-foreground mt-2">
-              <div>
-                {video.upload_date && (
-                  <span className="block text-sm text-muted-foreground mt-2">
-                    <span className="opacity-70">Uploaded to YouTube </span>{" "}
-                    <UploadDate uploadDate={video.upload_date} />
-                  </span>
-                )}
+            {/* small stats block - only show for YouTube videos */}
+            {video.source_type === "youtube" && (
+              <div className="shrink-0 text-sm text-muted-foreground mt-2">
+                <div>
+                  {video.upload_date && (
+                    <span className="block text-sm text-muted-foreground mt-2">
+                      <span className="opacity-70">Uploaded to YouTube </span>{" "}
+                      <UploadDate uploadDate={video.upload_date} />
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-4">
+                  {video.view_count && (
+                    <span className="block text-sm text-muted-foreground mt-2">
+                      {video.view_count.toLocaleString()}{" "}
+                      <span className="opacity-70">views</span>
+                    </span>
+                  )}
+                  {video.like_count && (
+                    <span className="block text-sm text-muted-foreground mt-2">
+                      {video.like_count.toLocaleString()}{" "}
+                      <span className="opacity-70">likes</span>
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex gap-4">
-                {video.view_count && (
-                  <span className="block text-sm text-muted-foreground mt-2">
-                    {video.view_count.toLocaleString()}{" "}
-                    <span className="opacity-70">views</span>
-                  </span>
-                )}
-                {video.like_count && (
-                  <span className="block text-sm text-muted-foreground mt-2">
-                    {video.like_count.toLocaleString()}{" "}
-                    <span className="opacity-70">likes</span>
-                  </span>
-                )}
-              </div>
-            </div>
+            )}
           </div>
         )}
 

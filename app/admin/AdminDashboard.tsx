@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useTransition, useRef } from "react";
 import { signOut } from "next-auth/react";
 import Image from "next/image";
 import type { Video, Post } from "@/util/databaseD1";
@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2,
   LogOut,
@@ -42,6 +43,11 @@ export default function AdminDashboard() {
   const [, startTransition] = useTransition();
   const [loading, setLoading] = useState(true);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [videoTitle, setVideoTitle] = useState("");
+  const [videoDescription, setVideoDescription] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -64,10 +70,12 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    // Only poll when there are videos being downloaded or processed
+    // Only poll when there are videos being downloaded, processed, or optimizing on Cloudflare
     const hasActiveUploads = videos.some(
       (video) =>
-        video.status === "downloading" || video.status === "processing",
+        video.status === "downloading" ||
+        video.status === "processing" ||
+        video.status === "cloudflare_processing",
     );
 
     if (hasActiveUploads) {
@@ -90,7 +98,7 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleYouTubeSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setSubmitting(true);
@@ -102,6 +110,82 @@ export default function AdminDashboard() {
       fetchVideos();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create video");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVideoUrlSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      // Call a new server action for URL-based videos
+      const formData = new FormData();
+      formData.append("videoUrl", videoUrl);
+      formData.append("title", videoTitle);
+      formData.append("description", videoDescription);
+      formData.append("content", content);
+
+      const response = await fetch("/api/video/upload-url", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to upload video");
+      }
+
+      setVideoUrl("");
+      setVideoTitle("");
+      setVideoDescription("");
+      setContent("");
+      fetchVideos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create video");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleFileUpload(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      if (!selectedFile) {
+        throw new Error("Please select a file");
+      }
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("title", videoTitle);
+      formData.append("description", videoDescription);
+      formData.append("content", content);
+
+      const response = await fetch("/api/video/upload-file", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to upload video");
+      }
+
+      setSelectedFile(null);
+      setVideoTitle("");
+      setVideoDescription("");
+      setContent("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      fetchVideos();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload video");
     } finally {
       setSubmitting(false);
     }
@@ -157,10 +241,18 @@ export default function AdminDashboard() {
       pending: "secondary" as const,
       downloading: "default" as const,
       processing: "outline" as const,
+      cloudflare_processing: "outline" as const,
       ready: "default" as const,
       error: "destructive" as const,
     };
     return variants[status as keyof typeof variants] || "secondary";
+  }
+
+  function getStatusLabel(status: string): string {
+    if (status === "cloudflare_processing") {
+      return "processing";
+    }
+    return status;
   }
 
   return (
@@ -187,53 +279,213 @@ export default function AdminDashboard() {
           <CardHeader>
             <CardTitle>Add New Video</CardTitle>
             <CardDescription>
-              Download and publish a YouTube video to the fediverse
+              Upload a video from YouTube, a direct URL, or a local file
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="youtubeUrl">YouTube URL</Label>
-                <Input
-                  type="url"
-                  id="youtubeUrl"
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="bg-background border-border"
-                  required
-                />
-              </div>
+            <Tabs defaultValue="youtube" className="w-full">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="youtube">YouTube</TabsTrigger>
+                <TabsTrigger value="url">Video URL</TabsTrigger>
+                <TabsTrigger value="file">Local File</TabsTrigger>
+              </TabsList>
 
-              <div className="space-y-2">
-                <Label htmlFor="content">Post Content (optional)</Label>
-                <Textarea
-                  id="content"
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Check out this amazing video..."
-                  className="bg-background border-border"
-                  rows={3}
-                />
-              </div>
+              <TabsContent value="youtube">
+                <form onSubmit={handleYouTubeSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="youtubeUrl">YouTube URL</Label>
+                    <Input
+                      type="url"
+                      id="youtubeUrl"
+                      value={youtubeUrl}
+                      onChange={(e) => setYoutubeUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className="bg-background border-border"
+                      required
+                    />
+                  </div>
 
-              {error && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg">
-                  {error}
-                </div>
-              )}
+                  <div className="space-y-2">
+                    <Label htmlFor="content">Post Content (optional)</Label>
+                    <Textarea
+                      id="content"
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Check out this amazing video..."
+                      className="bg-background border-border"
+                      rows={3}
+                    />
+                  </div>
 
-              <Button type="submit" disabled={submitting} variant="default">
-                {submitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Adding...
-                  </>
-                ) : (
-                  "Add Video"
-                )}
-              </Button>
-            </form>
+                  {error && (
+                    <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg">
+                      {error}
+                    </div>
+                  )}
+
+                  <Button type="submit" disabled={submitting} variant="default">
+                    {submitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Adding...
+                      </>
+                    ) : (
+                      "Add Video"
+                    )}
+                  </Button>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="url">
+                <form onSubmit={handleVideoUrlSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="videoUrl">Video URL</Label>
+                    <Input
+                      type="url"
+                      id="videoUrl"
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="https://example.com/video.mp4"
+                      className="bg-background border-border"
+                      required
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Direct link to a video file (MP4, WebM, etc.)
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="videoTitle">Title</Label>
+                    <Input
+                      type="text"
+                      id="videoTitle"
+                      value={videoTitle}
+                      onChange={(e) => setVideoTitle(e.target.value)}
+                      placeholder="Video title"
+                      className="bg-background border-border"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="videoDesc">Description (optional)</Label>
+                    <Textarea
+                      id="videoDesc"
+                      value={videoDescription}
+                      onChange={(e) => setVideoDescription(e.target.value)}
+                      placeholder="Video description"
+                      className="bg-background border-border"
+                      rows={3}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="urlContent">Post Content (optional)</Label>
+                    <Textarea
+                      id="urlContent"
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Check out this video..."
+                      className="bg-background border-border"
+                      rows={3}
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg">
+                      {error}
+                    </div>
+                  )}
+
+                  <Button type="submit" disabled={submitting} variant="default">
+                    {submitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Adding...
+                      </>
+                    ) : (
+                      "Add Video"
+                    )}
+                  </Button>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="file">
+                <form onSubmit={handleFileUpload} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="videoFile">Video File</Label>
+                    <Input
+                      type="file"
+                      id="videoFile"
+                      ref={fileInputRef}
+                      onChange={(e) =>
+                        setSelectedFile(e.target.files?.[0] || null)
+                      }
+                      accept="video/*"
+                      className="bg-background border-border"
+                      required
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Upload a local video file
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="fileTitle">Title</Label>
+                    <Input
+                      type="text"
+                      id="fileTitle"
+                      value={videoTitle}
+                      onChange={(e) => setVideoTitle(e.target.value)}
+                      placeholder="Video title"
+                      className="bg-background border-border"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="fileDesc">Description (optional)</Label>
+                    <Textarea
+                      id="fileDesc"
+                      value={videoDescription}
+                      onChange={(e) => setVideoDescription(e.target.value)}
+                      placeholder="Video description"
+                      className="bg-background border-border"
+                      rows={3}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="fileContent">Post Content (optional)</Label>
+                    <Textarea
+                      id="fileContent"
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Check out this video..."
+                      className="bg-background border-border"
+                      rows={3}
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg">
+                      {error}
+                    </div>
+                  )}
+
+                  <Button type="submit" disabled={submitting} variant="default">
+                    {submitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      "Upload Video"
+                    )}
+                  </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 
@@ -288,9 +540,31 @@ export default function AdminDashboard() {
                               <h3 className="font-bold text-lg break-words">
                                 {video.title}
                               </h3>
-                              <p className="text-sm text-muted-foreground break-all">
-                                <span>{video.youtube_url}</span>
-                              </p>
+                              {video.source_type === "youtube" &&
+                                video.youtube_url && (
+                                  <p className="text-sm text-muted-foreground break-all">
+                                    <span>{video.youtube_url}</span>
+                                  </p>
+                                )}
+                              {video.source_type === "url" &&
+                                video.source_url && (
+                                  <p className="text-sm text-muted-foreground break-all">
+                                    <span className="opacity-70">
+                                      Video URL:{" "}
+                                    </span>
+                                    <span>{video.source_url}</span>
+                                  </p>
+                                )}
+                              {video.source_type === "local" && (
+                                <p className="text-sm text-muted-foreground">
+                                  <span className="opacity-70">
+                                    Local file upload
+                                  </span>
+                                  {video.source_url && (
+                                    <span> ({video.source_url})</span>
+                                  )}
+                                </p>
+                              )}
                               {video.file_size && (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {formatFileSize(video.file_size)}
@@ -305,105 +579,168 @@ export default function AdminDashboard() {
                               {video.status === "downloading" &&
                                 video.download_progress != null && (
                                   <p className="text-xs text-primary font-medium mt-1">
-                                    Downloading from YouTube:{" "}
-                                    {video.download_progress}%
+                                    {video.source_type === "youtube"
+                                      ? `Downloading from YouTube: ${video.download_progress}%`
+                                      : `Downloading: ${video.download_progress}%`}
                                   </p>
                                 )}
+                              {video.status === "cloudflare_processing" && (
+                                <p className="text-xs text-primary font-medium mt-1 flex items-center gap-1">
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                  Cloudflare is optimizing the video...
+                                </p>
+                              )}
                               {video.status === "processing" &&
                                 video.download_progress != null && (
                                   <div className="text-xs font-medium mt-1 space-y-0.5">
-                                    {video.download_progress < 20 ? (
-                                      <p className="text-primary">
-                                        Downloading from YouTube:{" "}
-                                        {Math.round(
-                                          (video.download_progress / 20) * 100,
+                                    {video.source_type === "youtube" ? (
+                                      // YouTube-specific progress steps
+                                      <>
+                                        {video.download_progress < 20 ? (
+                                          <p className="text-primary">
+                                            Downloading from YouTube:{" "}
+                                            {Math.round(
+                                              (video.download_progress / 20) *
+                                                100,
+                                            )}
+                                            %
+                                          </p>
+                                        ) : video.download_progress < 50 ? (
+                                          <>
+                                            <p className="text-green-600">
+                                              ✓ Download complete
+                                            </p>
+                                            <p className="text-primary">
+                                              Uploading HD video to Cloudflare:{" "}
+                                              {Math.round(
+                                                ((video.download_progress -
+                                                  20) /
+                                                  30) *
+                                                  100,
+                                              )}
+                                              %
+                                            </p>
+                                          </>
+                                        ) : video.download_progress < 70 ? (
+                                          <>
+                                            <p className="text-green-600">
+                                              ✓ Download complete
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ HD video uploaded
+                                            </p>
+                                            <p className="text-primary">
+                                              Compressing & uploading embed
+                                              video:{" "}
+                                              {Math.round(
+                                                ((video.download_progress -
+                                                  50) /
+                                                  20) *
+                                                  100,
+                                              )}
+                                              %
+                                            </p>
+                                          </>
+                                        ) : video.download_progress < 85 ? (
+                                          <>
+                                            <p className="text-green-600">
+                                              ✓ Download complete
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ HD video uploaded
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ Embed video uploaded
+                                            </p>
+                                            <p className="text-primary">
+                                              Processing subtitles:{" "}
+                                              {Math.round(
+                                                ((video.download_progress -
+                                                  70) /
+                                                  15) *
+                                                  100,
+                                              )}
+                                              %
+                                            </p>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <p className="text-green-600">
+                                              ✓ Download complete
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ HD video uploaded
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ Embed video uploaded
+                                            </p>
+                                            <p className="text-green-600">
+                                              ✓ Subtitles processed
+                                            </p>
+                                            <p className="text-primary">
+                                              Finalizing:{" "}
+                                              {Math.round(
+                                                ((video.download_progress -
+                                                  85) /
+                                                  15) *
+                                                  100,
+                                              )}
+                                              %
+                                            </p>
+                                          </>
                                         )}
-                                        %
-                                      </p>
-                                    ) : video.download_progress < 50 ? (
-                                      <>
-                                        <p className="text-green-600">
-                                          ✓ Download complete
-                                        </p>
-                                        <p className="text-primary">
-                                          Uploading HD video to Cloudflare:{" "}
-                                          {Math.round(
-                                            ((video.download_progress - 20) /
-                                              30) *
-                                              100,
-                                          )}
-                                          %
-                                        </p>
-                                      </>
-                                    ) : video.download_progress < 70 ? (
-                                      <>
-                                        <p className="text-green-600">
-                                          ✓ Download complete
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ HD video uploaded
-                                        </p>
-                                        <p className="text-primary">
-                                          Compressing & uploading embed video:{" "}
-                                          {Math.round(
-                                            ((video.download_progress - 50) /
-                                              20) *
-                                              100,
-                                          )}
-                                          %
-                                        </p>
-                                      </>
-                                    ) : video.download_progress < 85 ? (
-                                      <>
-                                        <p className="text-green-600">
-                                          ✓ Download complete
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ HD video uploaded
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ Embed video uploaded
-                                        </p>
-                                        <p className="text-primary">
-                                          Processing subtitles:{" "}
-                                          {Math.round(
-                                            ((video.download_progress - 70) /
-                                              15) *
-                                              100,
-                                          )}
-                                          %
-                                        </p>
                                       </>
                                     ) : (
+                                      // Simplified progress for local/URL videos
                                       <>
-                                        <p className="text-green-600">
-                                          ✓ Download complete
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ HD video uploaded
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ Embed video uploaded
-                                        </p>
-                                        <p className="text-green-600">
-                                          ✓ Subtitles processed
-                                        </p>
-                                        <p className="text-primary">
-                                          Finalizing:{" "}
-                                          {Math.round(
-                                            ((video.download_progress - 85) /
-                                              15) *
-                                              100,
-                                          )}
-                                          %
-                                        </p>
+                                        {video.download_progress < 30 ? (
+                                          <p className="text-primary">
+                                            {video.source_type === "url"
+                                              ? "Downloading video"
+                                              : "Processing video"}
+                                            : {video.download_progress}%
+                                          </p>
+                                        ) : video.download_progress < 80 ? (
+                                          <>
+                                            {video.source_type === "url" && (
+                                              <p className="text-green-600">
+                                                ✓ Download complete
+                                              </p>
+                                            )}
+                                            <p className="text-primary">
+                                              Uploading to Cloudflare:{" "}
+                                              {Math.round(
+                                                ((video.download_progress -
+                                                  30) /
+                                                  50) *
+                                                  100,
+                                              )}
+                                              %
+                                            </p>
+                                          </>
+                                        ) : (
+                                          <>
+                                            {video.source_type === "url" && (
+                                              <p className="text-green-600">
+                                                ✓ Download complete
+                                              </p>
+                                            )}
+                                            <p className="text-green-600">
+                                              ✓ Upload complete
+                                            </p>
+                                            <p className="text-primary">
+                                              Finalizing:{" "}
+                                              {video.download_progress}%
+                                            </p>
+                                          </>
+                                        )}
                                       </>
                                     )}
                                   </div>
                                 )}
                             </div>
                             <Badge variant={getStatusVariant(video.status)}>
-                              {video.status}
+                              {getStatusLabel(video.status)}
                             </Badge>
                           </div>
 
@@ -458,7 +795,9 @@ export default function AdminDashboard() {
                                 Retry
                               </Button>
                             )}
-                            {video.status === "ready" && video.post && (
+                            {(video.status === "ready" ||
+                              video.status === "cloudflare_processing") &&
+                              video.post && (
                               <>
                                 {video.post.is_published ? (
                                   <>
