@@ -1,10 +1,12 @@
--- Migration: Make youtube_url and youtube_id nullable
+-- Migration: Add video source type support (SAFE VERSION)
 -- Date: 2025-12-23
--- Description: Allows videos table to accept NULL values for youtube_url and youtube_id to support non-YouTube videos
+-- Description: Adds fields to support local file uploads and direct video URLs as alternatives to YouTube
+-- This version disables foreign keys to prevent cascade deletes
 
--- SQLite doesn't support ALTER COLUMN directly, so we need to recreate the table
+-- CRITICAL: Disable foreign keys before table restructuring
+PRAGMA foreign_keys = OFF;
 
--- Step 1: Create new table with nullable youtube_url and youtube_id
+-- Step 1: Create new table with source_type, source_url, and nullable youtube fields
 CREATE TABLE videos_new (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   youtube_url TEXT,
@@ -51,9 +53,9 @@ CREATE TABLE videos_new (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Step 2: Copy all data from old table to new table
+-- Step 2: Copy data from old table (set source_type='youtube', source_url=youtube_url for existing videos)
 INSERT INTO videos_new SELECT 
-  id, youtube_url, youtube_id, source_type, source_url,
+  id, youtube_url, youtube_id, 'youtube', youtube_url,
   title, description, thumbnail_url, duration, uploader, channel, 
   channel_id, channel_url, channel_avatar_url, upload_date, file_path, 
   file_size, width, height, fps, vcodec, acodec, format_note, 
@@ -70,6 +72,9 @@ DROP TABLE videos;
 -- Step 4: Rename new table to videos
 ALTER TABLE videos_new RENAME TO videos;
 
--- Step 5: Recreate indexes
+-- Step 5: Create indexes
 CREATE INDEX IF NOT EXISTS idx_videos_source_type ON videos(source_type);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_videos_youtube_id ON videos(youtube_id) WHERE youtube_id IS NOT NULL;
+
+-- Re-enable foreign keys
+PRAGMA foreign_keys = ON;

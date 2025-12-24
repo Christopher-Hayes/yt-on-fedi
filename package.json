@@ -12,10 +12,6 @@
     "start": "next start",
     "lint": "next lint",
     "generate-password": "node scripts/generate-password.js",
-    "migration": "node scripts/run-migration.js",
-    "migrate-avatars-to-r2": "node scripts/migrate-avatars-to-r2.js",
-    "migrate-captions-to-stream": "node scripts/migrate-captions-to-stream.js",
-    "migrate-comments-schema": "node scripts/migrate-comments-schema.js",
     "cleanup-tokens": "node scripts/cleanup-expired-tokens.js"
   },
   "dependencies": {
