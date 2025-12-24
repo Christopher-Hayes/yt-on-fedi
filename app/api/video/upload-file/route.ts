@@ -177,7 +177,7 @@ async function checkVideoReadiness(videoId: number, streamUid: string) {
       await new Promise((resolve) => setTimeout(resolve, 5000)); // Wait 5 seconds
 
       const metadata = await getVideoMetadata(streamUid);
-      
+
       if (metadata.readyToStream) {
         // Video is fully ready, update status
         await videoQueries.updateStatus.run("ready", null, videoId);
@@ -189,7 +189,9 @@ async function checkVideoReadiness(videoId: number, streamUid: string) {
     }
 
     // Timeout - mark as ready anyway since it's playable
-    console.warn(`⚠️ Video ${videoId} processing check timed out, marking as ready`);
+    console.warn(
+      `⚠️ Video ${videoId} processing check timed out, marking as ready`,
+    );
     await videoQueries.updateStatus.run("ready", null, videoId);
   } catch (error) {
     console.error(`Error checking video readiness for ${videoId}:`, error);

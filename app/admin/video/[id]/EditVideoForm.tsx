@@ -183,18 +183,22 @@ export function EditVideoForm({ video }: EditVideoFormProps) {
                 />
               </div>
             ) : null}
+            {video.youtube_url && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  <strong>YouTube URL:</strong>{" "}
+                  <a
+                    href={video.youtube_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    {video.youtube_url}
+                  </a>
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                <strong>YouTube URL:</strong>{" "}
-                <a
-                  href={video.youtube_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  {video.youtube_url}
-                </a>
-              </p>
               {video.channel && (
                 <p className="text-sm text-muted-foreground">
                   <strong>Channel:</strong> {video.channel}

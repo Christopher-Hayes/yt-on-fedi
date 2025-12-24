@@ -798,14 +798,76 @@ export default function AdminDashboard() {
                             {(video.status === "ready" ||
                               video.status === "cloudflare_processing") &&
                               video.post && (
-                              <>
-                                {video.post.is_published ? (
-                                  <>
+                                <>
+                                  {video.post.is_published ? (
+                                    <>
+                                      <Button
+                                        onClick={() =>
+                                          handleUnpublish(video.post!.id)
+                                        }
+                                        variant="secondary"
+                                        size="sm"
+                                        className="flex-shrink-0"
+                                        disabled={
+                                          publishingPostId === video.post!.id
+                                        }
+                                      >
+                                        {publishingPostId === video.post!.id ? (
+                                          <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Unpublishing...
+                                          </>
+                                        ) : (
+                                          <>
+                                            <CircleOff className="mr-2 h-4 w-4" />
+                                            Unpublish
+                                          </>
+                                        )}
+                                      </Button>
+                                      {process.env.NODE_ENV ===
+                                        "development" && (
+                                        <Button
+                                          asChild
+                                          variant="outline"
+                                          size="sm"
+                                          className="flex-shrink-0"
+                                        >
+                                          <a
+                                            href={`/watch/${video.id}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                          >
+                                            <Eye className="mr-2 h-4 w-4" />
+                                            View Post (Local)
+                                          </a>
+                                        </Button>
+                                      )}
+                                      {process.env.NEXT_PUBLIC_SERVER_DOMAIN ? (
+                                        <Button
+                                          asChild
+                                          variant="outline"
+                                          size="sm"
+                                          className="flex-shrink-0"
+                                        >
+                                          <a
+                                            href={`https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}/watch/${video.id}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                          >
+                                            <Eye className="mr-2 h-4 w-4" />
+                                            View Post (Server)
+                                          </a>
+                                        </Button>
+                                      ) : (
+                                        <span>Server domain not set</span>
+                                      )}
+                                    </>
+                                  ) : (
                                     <Button
                                       onClick={() =>
-                                        handleUnpublish(video.post!.id)
+                                        handlePublish(video.post!.id)
                                       }
-                                      variant="secondary"
+                                      variant="default"
                                       size="sm"
                                       className="flex-shrink-0"
                                       disabled={
@@ -815,79 +877,18 @@ export default function AdminDashboard() {
                                       {publishingPostId === video.post!.id ? (
                                         <>
                                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                          Unpublishing...
+                                          Publishing...
                                         </>
                                       ) : (
                                         <>
-                                          <CircleOff className="mr-2 h-4 w-4" />
-                                          Unpublish
+                                          <Upload className="mr-2 h-4 w-4" />
+                                          Publish
                                         </>
                                       )}
                                     </Button>
-                                    {process.env.NODE_ENV === "development" && (
-                                      <Button
-                                        asChild
-                                        variant="outline"
-                                        size="sm"
-                                        className="flex-shrink-0"
-                                      >
-                                        <a
-                                          href={`/watch/${video.id}`}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                        >
-                                          <Eye className="mr-2 h-4 w-4" />
-                                          View Post (Local)
-                                        </a>
-                                      </Button>
-                                    )}
-                                    {process.env.NEXT_PUBLIC_SERVER_DOMAIN ? (
-                                      <Button
-                                        asChild
-                                        variant="outline"
-                                        size="sm"
-                                        className="flex-shrink-0"
-                                      >
-                                        <a
-                                          href={`https://${process.env.NEXT_PUBLIC_SERVER_DOMAIN}/watch/${video.id}`}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                        >
-                                          <Eye className="mr-2 h-4 w-4" />
-                                          View Post (Server)
-                                        </a>
-                                      </Button>
-                                    ) : (
-                                      <span>Server domain not set</span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <Button
-                                    onClick={() =>
-                                      handlePublish(video.post!.id)
-                                    }
-                                    variant="default"
-                                    size="sm"
-                                    className="flex-shrink-0"
-                                    disabled={
-                                      publishingPostId === video.post!.id
-                                    }
-                                  >
-                                    {publishingPostId === video.post!.id ? (
-                                      <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Publishing...
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Upload className="mr-2 h-4 w-4" />
-                                        Publish
-                                      </>
-                                    )}
-                                  </Button>
-                                )}
-                              </>
-                            )}
+                                  )}
+                                </>
+                              )}
                             <Button
                               asChild
                               variant="outline"

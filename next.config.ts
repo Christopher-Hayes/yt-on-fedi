@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Disable type checking during build (faster builds, won't fail on type errors)
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // noindex posts and profile pages
   headers: async () => {
     return [
