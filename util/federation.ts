@@ -192,7 +192,10 @@ if (!globalForFederation.federationInitialized) {
 
     // Add link to web player at the end of the content
     const webPlayerUrl = `https://${SERVER_DOMAIN}/watch/${post.video_id}`;
-    let contentWithLink = `<p>${post.content}</p>`;
+
+    // Use custom content if provided, otherwise use the video title
+    const mainContent = post.content || post.title;
+    let contentWithLink = `<p>${mainContent}</p>`;
 
     // If no video attachment, add a note about it
     if (!hasVideoAttachment) {
