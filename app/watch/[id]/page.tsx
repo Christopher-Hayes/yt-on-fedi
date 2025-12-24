@@ -103,6 +103,7 @@ export default async function VideoPage({ params }: Props) {
             cloudflarePlaybackHls={video.cloudflare_playback_hls}
             cloudflarePlaybackDash={video.cloudflare_playback_dash}
             cloudflareThumbnail={video.cloudflare_thumbnail}
+            mp4Url={video.mp4_url}
           />
         </div>
       </div>

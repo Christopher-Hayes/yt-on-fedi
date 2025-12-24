@@ -9,6 +9,7 @@ interface MediaPlayerWrapperProps {
   cloudflarePlaybackHls?: string | null;
   cloudflarePlaybackDash?: string | null;
   cloudflareThumbnail?: string | null;
+  mp4Url?: string | null;
   disableOverlay?: boolean;
 }
 
@@ -17,6 +18,7 @@ export default function MediaPlayerWrapper({
   cloudflarePlaybackHls,
   cloudflarePlaybackDash,
   cloudflareThumbnail,
+  mp4Url,
   disableOverlay = false,
 }: MediaPlayerWrapperProps) {
   const [mode, setMode] = useState<"video" | "audio">("video");
@@ -54,6 +56,7 @@ export default function MediaPlayerWrapper({
           cloudflarePlaybackHls={cloudflarePlaybackHls}
           cloudflarePlaybackDash={cloudflarePlaybackDash}
           cloudflareThumbnail={cloudflareThumbnail}
+          mp4Url={mp4Url}
           disableOverlay={disableOverlay}
           onSwitchToAudio={switchToAudio}
           currentTime={currentTime}

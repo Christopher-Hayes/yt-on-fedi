@@ -34,6 +34,7 @@ import {
   ChromecastIcon,
   AirPlayIcon,
   MusicIcon,
+  DownloadIcon,
 } from "@vidstack/react/icons";
 import "@vidstack/react/player/styles/base.css";
 import { useEffect, useState, useRef } from "react";
@@ -43,6 +44,7 @@ interface VideoPlayerProps {
   cloudflarePlaybackHls?: string | null;
   cloudflarePlaybackDash?: string | null;
   cloudflareThumbnail?: string | null;
+  mp4Url?: string | null;
   disableOverlay?: boolean;
   onSwitchToAudio?: () => void;
   currentTime?: number;
@@ -66,6 +68,7 @@ export default function VideoPlayer({
   cloudflarePlaybackHls,
   cloudflarePlaybackDash,
   cloudflareThumbnail,
+  mp4Url,
   disableOverlay = false,
   onSwitchToAudio,
   currentTime = 0,
@@ -382,6 +385,17 @@ export default function VideoPlayer({
                 <CaptionButton className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
                   <CaptionButtonIcon className="h-7 w-7 md:h-8 md:w-8" />
                 </CaptionButton>
+              )}
+              {mp4Url && (
+                <a
+                  href={mp4Url}
+                  download
+                  className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10"
+                  aria-label="Download video"
+                  title="Download video"
+                >
+                  <DownloadIcon className="h-7 w-7 md:h-8 md:w-8" />
+                </a>
               )}
               <FullscreenButton className="mr-1 md:mr-2 ml-0.5 md:ml-1 flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-md text-white hover:bg-white/10">
                 <FullscreenButtonIcon />

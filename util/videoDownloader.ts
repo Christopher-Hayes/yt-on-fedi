@@ -570,6 +570,12 @@ export async function downloadVideo(
       `✅ HD video uploaded to Cloudflare Stream: ${cloudflareMetadata.uid}`,
     );
 
+    // Create MP4 download for the HD version
+    console.log("📦 Creating MP4 download for HD video...");
+    const { createMp4Download } = await import("./cloudflareStream");
+    const hdMp4Url = await createMp4Download(cloudflareMetadata.uid);
+    console.log(`✅ HD MP4 download available at: ${hdMp4Url}`);
+
     // Update progress after HD upload complete (50%)
     await videoQueries.updateProgress.run(50, videoId);
 
@@ -689,6 +695,10 @@ export async function downloadVideo(
       cloudflareMetadata.thumbnail,
       videoId,
     );
+
+    // Update database with MP4 download URL (HD version)
+    await videoQueries.updateMp4Url.run(hdMp4Url, videoId);
+    console.log(`✅ Stored HD MP4 download URL`);
 
     // Update database with embed video info (720p version for Mastodon)
     if (embedCloudflareUid && embedMp4Url) {
