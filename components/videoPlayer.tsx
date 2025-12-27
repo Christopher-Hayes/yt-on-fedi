@@ -261,7 +261,7 @@ export default function VideoPlayer({
 
           <Captions className="vds-captions px-4 w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg lg:text-3xl" />
 
-          <Controls.Root className="absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
+          <Controls.Root className="absolute inset-0 z-40 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
             {/* Top-right buttons - Remote Playback and Audio Mode */}
             <Controls.Group className="absolute top-2 right-2 md:top-4 md:right-4 z-20 flex gap-1">
               {onSwitchToAudio && (
@@ -283,7 +283,7 @@ export default function VideoPlayer({
               action="toggle:paused"
             />
             <Controls.Group className="flex w-full items-center px-2 md:px-4 pb-2">
-              <TimeSlider.Root className="group relative mx-1 md:mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
+              <TimeSlider.Root className="group relative z-40 mx-1 md:mx-2 inline-flex h-10 w-full cursor-pointer touch-none select-none items-center outline-none">
                 {chapters.length > 0 ? (
                   <TimeSlider.Chapters className="relative flex h-1 w-full items-center rounded-sm">
                     {(cues, forwardRef) =>
@@ -305,7 +305,24 @@ export default function VideoPlayer({
                     <TimeSlider.TrackFill className="absolute h-full w-[var(--slider-fill)] rounded-sm bg-red-500" />
                   </TimeSlider.Track>
                 )}
-                <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
+                <TimeSlider.Preview className="pointer-events-none absolute bottom-full left-0 mb-2 flex flex-col items-center opacity-0 transition-opacity data-[visible]:opacity-100">
+                  <TimeSlider.Thumbnail.Root
+                    src={`/api/video/${videoId}/thumbnails.vtt`}
+                    className="mb-2"
+                  >
+                    <TimeSlider.Thumbnail.Img
+                      className="block rounded-md border-2 border-white shadow-lg"
+                      style={{
+                        width: "160px",
+                        height: "90px",
+                        minWidth: "160px",
+                        minHeight: "90px",
+                        maxWidth: "160px",
+                        maxHeight: "90px",
+                        objectFit: "cover",
+                      }}
+                    />
+                  </TimeSlider.Thumbnail.Root>
                   <div className="rounded-md bg-black/70 backdrop-blur-md px-2 pb-0.5 pt-1 text-sm text-white translate-y-2">
                     {chapters.length > 0 && (
                       <TimeSlider.ChapterTitle className="mb-1" />
