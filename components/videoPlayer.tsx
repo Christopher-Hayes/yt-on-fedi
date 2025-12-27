@@ -105,7 +105,7 @@ export default function VideoPlayer({
 
   if (!videoSource) {
     return (
-      <div className="w-full max-h-[70vh] rounded-2xl overflow-hidden bg-black flex items-center justify-center">
+      <div className="w-full rounded-2xl overflow-hidden bg-black flex items-center justify-center">
         <p className="text-white">Video not available</p>
       </div>
     );
@@ -129,7 +129,7 @@ export default function VideoPlayer({
   };
 
   return (
-    <div className="relative w-full max-h-[70vh] pt-4 md:pt-0">
+    <div className="relative w-full pt-4 md:pt-0">
       {/* Custom Pre-Play Overlay */}
       {!disableOverlay && !hasInteracted && (
         <div
@@ -199,7 +199,7 @@ export default function VideoPlayer({
               <div className="flex items-center">
                 {/* Stylized Fullscreen icon */}
                 <svg
-                  className="w-7 h-7 md:w-8 md:h-8 text-white"
+                  className="w-7 h-7 md:w-8 md:h-8 text-white/*  */"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="3"
@@ -222,8 +222,7 @@ export default function VideoPlayer({
             type: videoType,
           }}
           playsInline
-          aspectRatio="16/9"
-          className={`w-full max-h-[70vh] rounded-none lg:rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
+          className={`rounded-none lg:rounded-2xl flex justify-center transition-all duration-700 ${
             isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
           }`}
           autoPlay={hasInteracted}
@@ -258,9 +257,7 @@ export default function VideoPlayer({
               />
             )}
           </MediaProvider>
-
           <Captions className="vds-captions px-4 w-full lg:w-4/6 absolute bottom-4 lg:bottom-20 z-30 select-none break-words transition-[bottom] duration-300 media-controls:bottom-24 md:media-controls:bottom-36 aria-hidden:hidden text-base md:text-lg lg:text-3xl" />
-
           <Controls.Root className="absolute inset-0 z-40 flex h-full w-full flex-col bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity data-[visible]:opacity-100">
             {/* Top-right buttons - Remote Playback and Audio Mode */}
             <Controls.Group className="absolute top-2 right-2 md:top-4 md:right-4 z-20 flex gap-1">
