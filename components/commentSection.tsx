@@ -100,59 +100,53 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
   };
 
   return (
-    <div className="mt-8">
-      {/* Header and login card in two-column layout on desktop */}
-      <div className="flex flex-col gap-8 mb-6 items-start">
-        {/* Comment form - compact card on the right on desktop */}
-        <div className="w-full flex flex-wrap lg:flex-nowrap gap-8 md:gap-12 items-start">
-          <div className="bg-secondary/40 rounded-xl p-4 lg:w-full max-w-[440px]">
-            <h3 className="font-semibold mb-3">Join the conversation</h3>
+    <div className="flex flex-col gap-8 mb-6 items-start">
+      <header className="">
+        <h2 className="text-2xl font-bold mb-2 flex items-center gap-4">
+          <MessageSquare className="size-8 md:size-6" />
+          Comments from the Fediverse
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Join the conversation from anywhere on the fediverse.
+        </p>
+      </header>
 
-            {!isAuthenticated && !showLoginForm && (
-              <CommentLoginOptions
-                postUrl={postUrl}
-                onShowLoginForm={() => setShowLoginForm(true)}
-              />
-            )}
+      {/* Comments list */}
+      <CommentList className="w-full" loading={loading} replies={replies} />
+      {/* Comment form - compact card on the right on desktop */}
+      <div className="w-full flex flex-wrap lg:flex-nowrap gap-8 md:gap-12 items-start">
+        <div className="bg-secondary/40 rounded-xl p-4 lg:w-full">
+          <h3 className="font-semibold mb-3">Ways to comment</h3>
 
-            {!isAuthenticated && showLoginForm && (
-              <CommentLoginForm
-                videoId={videoId}
-                onCancel={() => setShowLoginForm(false)}
-                onError={setError}
-              />
-            )}
+          {!isAuthenticated && !showLoginForm && (
+            <CommentLoginOptions
+              postUrl={postUrl}
+              onShowLoginForm={() => setShowLoginForm(true)}
+            />
+          )}
 
-            {isAuthenticated && (
-              <CommentPostForm
-                videoId={videoId}
-                onSuccess={handleCommentSuccess}
-                onError={setError}
-                onLogout={handleLogout}
-              />
-            )}
+          {!isAuthenticated && showLoginForm && (
+            <CommentLoginForm
+              videoId={videoId}
+              onCancel={() => setShowLoginForm(false)}
+              onError={setError}
+            />
+          )}
 
-            {error && (
-              <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-md text-sm">
-                {error}
-              </div>
-            )}
-          </div>
+          {isAuthenticated && (
+            <CommentPostForm
+              videoId={videoId}
+              onSuccess={handleCommentSuccess}
+              onError={setError}
+              onLogout={handleLogout}
+            />
+          )}
 
-          <div className="grow flex flex-col gap-8">
-            <header className="grow">
-              <h2 className="text-2xl font-bold mb-2 flex items-center gap-4">
-                <MessageSquare className="size-8 md:size-6" />
-                Comments from the Fediverse
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Join the conversation from anywhere on the fediverse.
-              </p>
-            </header>
-
-            {/* Comments list */}
-            <CommentList loading={loading} replies={replies} />
-          </div>
+          {error && (
+            <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-md text-sm">
+              {error}
+            </div>
+          )}
         </div>
       </div>
     </div>

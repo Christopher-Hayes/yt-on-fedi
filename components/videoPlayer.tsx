@@ -223,7 +223,7 @@ export default function VideoPlayer({
           }}
           playsInline
           aspectRatio="16/9"
-          className={`w-full max-h-[70vh] rounded-none md:rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
+          className={`w-full max-h-[70vh] rounded-none lg:rounded-2xl overflow-hidden flex justify-center transition-all duration-700 ${
             isVideoVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
           }`}
           autoPlay={hasInteracted}

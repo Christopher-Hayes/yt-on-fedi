@@ -95,42 +95,27 @@ export default async function VideoPage({ params }: Props) {
       )`,
       }}
     >
-      {/* Video player with padding from top */}
-      <div className="w-full pt-12 md:pt-[6vh] mb-4 xl:mb-[6vh]">
-        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] max-h-[70vh] mx-auto lg:px-4 md:px-8 flex justify-center">
-          <MediaPlayerWrapper
-            videoId={videoId}
-            cloudflarePlaybackHls={video.cloudflare_playback_hls}
-            cloudflarePlaybackDash={video.cloudflare_playback_dash}
-            cloudflareThumbnail={video.cloudflare_thumbnail}
-            mp4Url={video.mp4_url}
-          />
-        </div>
-      </div>
-
-      {/* Content below video */}
-      <div className="max-w-7xl mx-auto px-4 md:pb-8 pb-8">
-        {/* Title and Date row */}
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
-          <h1 className="text-2xl md:text-3xl font-bold flex-1">
-            {video.source_type === "youtube" && video.youtube_url ? (
-              <a
-                href={video.youtube_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                {video.title}
-              </a>
-            ) : (
-              <span>{video.title}</span>
-            )}
-          </h1>
-        </div>
+      {/* Content ABOVE video */}
+      <header className="max-w-screen-2xl mx-auto flex flex-col lg:flex-row gap-4 justify-between lg:items-center px-8 3xl:px-0 pt-8 md:pt-16">
+        {/* Title */}
+        <h1 className="text-2xl lg:text-3xl font-bold flex-1">
+          {video.source_type === "youtube" && video.youtube_url ? (
+            <a
+              href={video.youtube_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              {video.title}
+            </a>
+          ) : (
+            <span>{video.title}</span>
+          )}
+        </h1>
 
         {/* YouTube Uploader/Channel Info or Source Info */}
         {video.source_type === "youtube" ? (
-          <div className="flex items-center gap-3 mb-8">
+          <div className="flex flex-row lg:flex-row-reverse items-center gap-4 lg:text-right">
             <a
               href={video.channel_url ?? "#"}
               target="_blank"
@@ -187,14 +172,33 @@ export default async function VideoPage({ params }: Props) {
             </div>
           </div>
         )}
+      </header>
 
-        {/* Video Description */}
-        {video.description && (
-          <div className="mb-6 flex flex-wrap-reverse md:flex-nowrap gap-4 md:gap-12">
-            <CollapsibleDescription
-              description={video.description}
-              className="grow w-full max-w-screen-md"
-            />
+      {/* Video player with padding from top */}
+      <div className="w-full my-4 xl:my-12">
+        <div className="size-full max-[1600px]:max-w-screen-xl max-w-[80vw] mx-auto px-0 lg:px-8 flex justify-center">
+          <MediaPlayerWrapper
+            videoId={videoId}
+            cloudflarePlaybackHls={video.cloudflare_playback_hls}
+            cloudflarePlaybackDash={video.cloudflare_playback_dash}
+            cloudflareThumbnail={video.cloudflare_thumbnail}
+            mp4Url={video.mp4_url}
+          />
+        </div>
+      </div>
+
+      {/* Content BELOW video */}
+      <div className="max-w-screen-2xl mx-auto px-4 md:pb-8 pb-8">
+        <div className="mb-6 grid lg:grid-cols-2 items-start gap-4 md:gap-12">
+          <div className="flex flex-col gap-2">
+            {/* Video Description */}
+            {video.description && (
+              <CollapsibleDescription
+                description={video.description}
+                className="grow w-full max-w-screen-md"
+              />
+            )}
+
             {/* small stats block - only show for YouTube videos */}
             {video.source_type === "youtube" && (
               <div className="shrink-0 text-sm text-muted-foreground mt-2">
@@ -223,10 +227,10 @@ export default async function VideoPage({ params }: Props) {
               </div>
             )}
           </div>
-        )}
 
-        {/* Comments section */}
-        <CommentSection videoId={videoId} />
+          {/* Comments section */}
+          <CommentSection videoId={videoId} />
+        </div>
       </div>
       <footer className="mt-8 py-8 px-4 flex items-center justify-center">
         <a

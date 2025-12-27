@@ -29,7 +29,7 @@ export default function CommentLoginOptions({
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">
-            1
+            A
           </span>
           <span>
             Open in Mastodon{" "}
@@ -43,7 +43,7 @@ export default function CommentLoginOptions({
         </p>
         {postUrl ? (
           <div className="ml-8 flex gap-2">
-            <div className="flex-1 relative group">
+            <div className="max-w-96 flex-1 relative group">
               <Input
                 value={postUrl}
                 readOnly
@@ -86,21 +86,18 @@ export default function CommentLoginOptions({
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">
-            2
+            B
           </span>
-          <span>Comment directly</span>
+          <span>Comment from here</span>
         </div>
         <p className="text-xs text-muted-foreground ml-8">
-          Log in with your Mastodon account to comment from here.
+          When you connect your Mastodon account, you allow this website to post
+          a reply on your behalf.
         </p>
         <div className="ml-8">
-          <Button
-            onClick={onShowLoginForm}
-            variant="outline"
-            className="w-full"
-          >
+          <Button onClick={onShowLoginForm} variant="outline">
             <ExternalLink className="mr-2 h-4 w-4" />
-            Login with Mastodon
+            Connect your Mastodon account
           </Button>
         </div>
       </div>

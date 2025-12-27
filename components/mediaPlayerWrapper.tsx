@@ -49,7 +49,7 @@ export default function MediaPlayerWrapper({
   };
 
   return (
-    <div ref={playerContainerRef} className="w-full aspect-video max-h-[70vh]">
+    <div ref={playerContainerRef} className="w-full">
       {mode === "video" ? (
         <VideoPlayer
           videoId={videoId}
