@@ -113,9 +113,10 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
 
       {/* Comments list */}
       <CommentList className="w-full" loading={loading} replies={replies} />
+
       {/* Comment form - compact card on the right on desktop */}
       <div className="w-full flex flex-wrap lg:flex-nowrap gap-8 md:gap-12 items-start">
-        <div className="bg-secondary/40 rounded-xl p-4 lg:w-full">
+        <div className="bg-secondary/40 rounded-xl border border-white/10 p-4 lg:w-full">
           <h3 className="font-semibold mb-3">Ways to comment</h3>
 
           {!isAuthenticated && !showLoginForm && (

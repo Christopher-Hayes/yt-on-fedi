@@ -12,6 +12,7 @@ import CollapsibleDescription from "@/components/collapsibleDescription";
 import ChannelAvatar from "@/components/channelAvatar";
 import CommentSection from "@/components/commentSection";
 import { UploadDate } from "@/components/uploadDate";
+import { Grip } from "lucide-react";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -197,6 +198,39 @@ export default async function VideoPage({ params }: Props) {
                 description={video.description}
                 className="grow w-full max-w-screen-md"
               />
+            )}
+
+            {/* "watch in local video player" block */}
+            {video.mp4_url && (
+              <div className="hidden lg:block mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-4 shadow-lg shadow-black/10 backdrop-blur">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold">
+                      Watch in your own video player
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Drag this MP4 link into VLC, mpv, SMPlayer, or any player
+                      you love.
+                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Tip: you can also right-click and copy the link if you
+                      prefer.
+                    </p>
+                  </div>
+                  <a
+                    href={video.mp4_url}
+                    draggable
+                    className="group inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary shadow-[0_10px_40px_-20px_rgba(0,0,0,0.6)] transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/15 hover:shadow-primary/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span className="flex items-center justify-center rounded-full p-1 text-primary">
+                      <Grip className="size-5" aria-hidden />
+                    </span>
+                    <span className="whitespace-nowrap">
+                      Drag this on video player
+                    </span>
+                  </a>
+                </div>
+              </div>
             )}
 
             {/* small stats block - only show for YouTube videos */}
