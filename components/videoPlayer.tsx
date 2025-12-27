@@ -231,6 +231,7 @@ export default function VideoPlayer({
             receiverApplicationId:
               process.env.NEXT_PUBLIC_GOOGLE_CAST_RECEIVER_APP_ID || "CC1AD845",
           }}
+          storage="yt-on-fedi-player-settings"
         >
           <MediaProvider>
             <Poster
