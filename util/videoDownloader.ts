@@ -456,11 +456,11 @@ export async function downloadVideo(
     }
 
     // Download video with optimal settings for web playback
-    // Limit to 1080p to balance quality and file size
+    // Limit to 1440p to balance quality and file size
     const downloadOptions = {
       output: outputPath,
       format:
-        "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4][height<=1080]/best",
+        "bestvideo[ext=mp4][height<=1440]+bestaudio[ext=m4a]/best[ext=mp4][height<=1440]/best",
       mergeOutputFormat: "mp4",
       noCheckCertificates: true,
       noWarnings: true,
