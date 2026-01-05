@@ -34,6 +34,11 @@ import {
 } from "./databaseD1";
 import { sanitizeHtml } from "./sanitize";
 
+// Mastodon prepends "RE:" when rendering quotes; strip that prefix so comments look clean
+function stripQuotePrefix(html: string): string {
+  return html.replace(/^[\s\n]*<p>\s*RE:\s*.*?<\/p>\s*/i, "");
+}
+
 const SERVER_DOMAIN = process.env.NEXT_PUBLIC_SERVER_DOMAIN;
 // The instance actor is required for object lookups for some Mastodon servers
 // More info: https://seb.jambor.dev/posts/understanding-activitypub-part-4-threads/#the-instance-actor
@@ -522,6 +527,81 @@ if (!globalForFederation.federationInitialized) {
               console.log(
                 "📥 [INBOX] Automatically approved due to automaticApproval: Public",
               );
+
+              // Treat quotes as comments so they appear in the watch page
+              try {
+                const actor = await note.getAttribution(ctx);
+                if (!actor || !(actor instanceof Person)) {
+                  console.error("📥 [INBOX] Could not retrieve actor for quote");
+                } else {
+                  const actorId = actor.id?.href;
+                  const actorUrlObj = actor.url;
+                  const actorUrl =
+                    actorUrlObj instanceof URL
+                      ? actorUrlObj.href
+                      : actorUrlObj?.toString() || actorId;
+                  const actorUsername =
+                    (actor.preferredUsername || "unknown").toString();
+                  const actorDisplayName =
+                    actor.name?.toString() || actorUsername;
+
+                  // Get avatar from icon property using the full context
+                  const iconObj = await actor.getIcon(ctx);
+                  let actorAvatarUrl: string | null = null;
+                  if (iconObj) {
+                    const iconUrl = iconObj.url;
+                    if (iconUrl instanceof URL) {
+                      actorAvatarUrl = iconUrl.href;
+                    } else if (typeof iconUrl === "string") {
+                      actorAvatarUrl = iconUrl;
+                    }
+                  }
+
+                  const noteId = note.id?.href;
+                  const rawContent = note.content?.toString() || "";
+                  const content = await sanitizeHtml(stripQuotePrefix(rawContent));
+                  const published =
+                    note.published?.toString() || new Date().toISOString();
+
+                  if (actorId && noteId && actorUrl) {
+                    console.log("📥 [INBOX] Storing quote as comment...");
+                    const result = await replyQueries.create.run(
+                      post.id,
+                      noteId,
+                      actorId,
+                      actorUsername,
+                      actorDisplayName,
+                      actorAvatarUrl,
+                      actorUrl,
+                      content,
+                      published,
+                    );
+
+                    console.log(
+                      `✅ [INBOX] Stored quote from ${actorUsername} to post ${post.id} (changes: ${result.changes})`,
+                    );
+
+                    // Revalidate the video page to show the new quote comment
+                    const { revalidatePath } = await import("next/cache");
+                    const videoId = (post as unknown as { video_id: number }).video_id;
+                    revalidatePath(`/watch/${videoId}`);
+                    console.log(
+                      `🔄 [INBOX] Revalidated /watch/${videoId} to show new quote comment`,
+                    );
+                  } else {
+                    console.error("📥 [INBOX] Quote missing required fields", {
+                      actorId,
+                      noteId,
+                      actorUrl,
+                    });
+                  }
+                }
+              } catch (storeQuoteError) {
+                console.error(
+                  "❌ [INBOX] Error storing quote as comment:",
+                  storeQuoteError,
+                );
+              }
 
               // Even with automaticApproval, Mastodon needs a QuoteAuthorization stamp
               // to display the quote. We need to proactively send an Accept activity.
