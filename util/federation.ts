@@ -32,6 +32,7 @@ import {
   type Follower,
   type Reply,
 } from "./databaseD1";
+import { processCustomEmojis } from "./emojiServer";
 import { sanitizeHtml } from "./sanitize";
 
 // Mastodon prepends "RE:" when rendering quotes; strip that prefix so comments look clean
@@ -579,11 +580,19 @@ if (!globalForFederation.federationInitialized) {
 
                   const noteId = note.id?.href;
                   const rawContent = note.content?.toString() || "";
-                  const content = await sanitizeHtml(
+                  const noteTags = (note as { tag?: unknown[] }).tag;
+                  const tags: unknown[] = Array.isArray(noteTags)
+                    ? noteTags
+                    : [];
+                  const contentWithoutEmoji = await sanitizeHtml(
                     stripLeadingSelfMention(
                       stripQuotePrefix(rawContent),
                       user?.username,
                     ),
+                  );
+                  const content = await processCustomEmojis(
+                    contentWithoutEmoji,
+                    tags,
                   );
                   const published =
                     note.published?.toString() || new Date().toISOString();
@@ -861,9 +870,12 @@ if (!globalForFederation.federationInitialized) {
         const noteId = note.id?.href;
         const rawContent = note.content?.toString() || "";
         // Sanitize HTML content from federated sources to prevent XSS
-        const content = await sanitizeHtml(
+        const noteTags = (note as { tag?: unknown[] }).tag;
+        const tags: unknown[] = Array.isArray(noteTags) ? noteTags : [];
+        const contentWithoutEmoji = await sanitizeHtml(
           stripLeadingSelfMention(rawContent, user?.username),
         );
+        const content = await processCustomEmojis(contentWithoutEmoji, tags);
         const published =
           note.published?.toString() || new Date().toISOString();
 

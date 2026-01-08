@@ -24,7 +24,7 @@ export async function extractCustomEmojis(
       const icon = await tag.getIcon();
       const url = icon?.url?.toString();
 
-      if (name && url) {
+      if (name && url && isSafeEmojiUrl(url)) {
         emojis.push({
           id: tag.id?.toString(),
           name,
@@ -74,4 +74,13 @@ export function replaceCustomEmojis(
  */
 function escapeRegExp(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isSafeEmojiUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
