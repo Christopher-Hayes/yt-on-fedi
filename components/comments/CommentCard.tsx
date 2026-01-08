@@ -9,7 +9,8 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { RelativeTime } from "@/components/relativeTime";
-import { replaceCustomEmojis, type CustomEmoji } from "@/util/emoji";
+import type { CustomEmoji } from "@/util/emojiTypes";
+import { replaceCustomEmojis } from "@/util/emojiRender";
 
 export interface Reply {
   id: number;

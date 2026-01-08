@@ -888,8 +888,8 @@ if (!globalForFederation.federationInitialized) {
           return;
         }
 
-    console.log("📥 [INBOX] Attempting to store reply in database...");
-    const emojisJson = emojis.length > 0 ? JSON.stringify(emojis) : null;
+        console.log("📥 [INBOX] Attempting to store reply in database...");
+        const emojisJson = emojis.length > 0 ? JSON.stringify(emojis) : null;
 
         // Store the reply in the database
         const result = await replyQueries.create.run(

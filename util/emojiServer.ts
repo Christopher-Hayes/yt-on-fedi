@@ -1,6 +1,7 @@
 "use server";
 
-import { extractCustomEmojis, replaceCustomEmojis } from "./emoji";
+import { extractCustomEmojis } from "./emoji";
+import { replaceCustomEmojis } from "./emojiRender";
 
 /**
  * Process content with custom emojis for display - SERVER ACTION

@@ -7,7 +7,7 @@ import {
   type Post,
   type Reply as DbReply,
 } from "@/util/databaseD1";
-import type { CustomEmoji } from "@/util/emoji";
+import type { CustomEmoji } from "@/util/emojiTypes";
 
 export type Reply = Omit<DbReply, "emojis_json"> & {
   emojis: CustomEmoji[];
@@ -32,9 +32,7 @@ export async function getComments(videoId: number): Promise<Reply[]> {
     }
 
     // Get all replies for this post
-    const replies = (await replyQueries.getByPostId.all(
-      post.id,
-    )) as DbReply[];
+    const replies = (await replyQueries.getByPostId.all(post.id)) as DbReply[];
 
     return replies.map((reply) => ({
       ...reply,
@@ -53,8 +51,12 @@ function parseEmojis(emojisJson: string | null): CustomEmoji[] {
   try {
     const parsed = JSON.parse(emojisJson) as unknown;
     if (Array.isArray(parsed)) {
-      return parsed.filter((e): e is CustomEmoji =>
-        typeof e === "object" && e !== null && typeof (e as { name?: unknown }).name === "string" && typeof (e as { url?: unknown }).url === "string",
+      return parsed.filter(
+        (e): e is CustomEmoji =>
+          typeof e === "object" &&
+          e !== null &&
+          typeof (e as { name?: unknown }).name === "string" &&
+          typeof (e as { url?: unknown }).url === "string",
       );
     }
   } catch (error) {
