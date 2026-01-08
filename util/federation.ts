@@ -39,6 +39,20 @@ function stripQuotePrefix(html: string): string {
   return html.replace(/^[\s\n]*<p>\s*RE:\s*.*?<\/p>\s*/i, "");
 }
 
+// Fediverse replies often start with an automatic mention to the post author (e.g. @videos).
+// Strip that leading self-mention so the rendered comment focuses on the actual message.
+function stripLeadingSelfMention(html: string, username?: string): string {
+  if (!username) return html;
+
+  const pattern = new RegExp(
+    // Allow optional whitespace/newlines, then the opening <p>, then a single mention link
+    String.raw`^[\s\n]*<p>\s*(?:<span[^>]*class="h-card"[^>]*>\s*)?<a[^>]*class="u-url mention"[^>]*>@\s*<span>${username}<\/span><\/a>\s*(?:<\/span>)?\s*`,
+    "i",
+  );
+
+  return html.replace(pattern, "<p>");
+}
+
 const SERVER_DOMAIN = process.env.NEXT_PUBLIC_SERVER_DOMAIN;
 // The instance actor is required for object lookups for some Mastodon servers
 // More info: https://seb.jambor.dev/posts/understanding-activitypub-part-4-threads/#the-instance-actor
@@ -470,6 +484,9 @@ if (!globalForFederation.federationInitialized) {
         const note = object;
         console.log("📥 [INBOX] Note ID:", note.id?.href || "no ID");
 
+        // Load our user to detect self-mentions (e.g. @videos)
+        const user = (await userQueries.get.get()) as User | undefined;
+
         // Get inReplyTo - Fedify exposes this properly on Note objects
         const inReplyToId = note.replyTargetId;
         console.log(
@@ -563,7 +580,10 @@ if (!globalForFederation.federationInitialized) {
                   const noteId = note.id?.href;
                   const rawContent = note.content?.toString() || "";
                   const content = await sanitizeHtml(
-                    stripQuotePrefix(rawContent),
+                    stripLeadingSelfMention(
+                      stripQuotePrefix(rawContent),
+                      user?.username,
+                    ),
                   );
                   const published =
                     note.published?.toString() || new Date().toISOString();
@@ -841,7 +861,9 @@ if (!globalForFederation.federationInitialized) {
         const noteId = note.id?.href;
         const rawContent = note.content?.toString() || "";
         // Sanitize HTML content from federated sources to prevent XSS
-        const content = await sanitizeHtml(rawContent);
+        const content = await sanitizeHtml(
+          stripLeadingSelfMention(rawContent, user?.username),
+        );
         const published =
           note.published?.toString() || new Date().toISOString();
 

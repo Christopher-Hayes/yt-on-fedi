@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Card,
@@ -20,11 +21,25 @@ export interface Reply {
   published_at: string;
 }
 
+// Remove the leading fediverse mention (e.g., @videos) that precedes most replies
+// so the comment UI shows only the actual message content.
+function stripLeadingMention(html: string): string {
+  return html.replace(
+    /^([\s\n]*<p>\s*)(?:<span[^>]*class="h-card"[^>]*>\s*)?<a[^>]*class="u-url mention"[^>]*>.*?<\/a>\s*(?:<\/span>)?\s*/i,
+    "$1",
+  );
+}
+
 interface CommentCardProps {
   reply: Reply;
 }
 
 export default function CommentCard({ reply }: CommentCardProps) {
+  const cleanedContent = useMemo(
+    () => stripLeadingMention(reply.content),
+    [reply.content],
+  );
+
   return (
     <Card className="bg-secondary/40 border-secondary/40">
       <CardHeader>
@@ -60,7 +75,7 @@ export default function CommentCard({ reply }: CommentCardProps) {
         <div
           className="prose prose-sm dark:prose-invert max-w-none"
           // Content is already sanitized on the server when received
-          dangerouslySetInnerHTML={{ __html: reply.content }}
+          dangerouslySetInnerHTML={{ __html: cleanedContent }}
         />
       </CardContent>
       <CardFooter>
