@@ -532,7 +532,9 @@ if (!globalForFederation.federationInitialized) {
               try {
                 const actor = await note.getAttribution(ctx);
                 if (!actor || !(actor instanceof Person)) {
-                  console.error("📥 [INBOX] Could not retrieve actor for quote");
+                  console.error(
+                    "📥 [INBOX] Could not retrieve actor for quote",
+                  );
                 } else {
                   const actorId = actor.id?.href;
                   const actorUrlObj = actor.url;
@@ -540,8 +542,9 @@ if (!globalForFederation.federationInitialized) {
                     actorUrlObj instanceof URL
                       ? actorUrlObj.href
                       : actorUrlObj?.toString() || actorId;
-                  const actorUsername =
-                    (actor.preferredUsername || "unknown").toString();
+                  const actorUsername = (
+                    actor.preferredUsername || "unknown"
+                  ).toString();
                   const actorDisplayName =
                     actor.name?.toString() || actorUsername;
 
@@ -559,7 +562,9 @@ if (!globalForFederation.federationInitialized) {
 
                   const noteId = note.id?.href;
                   const rawContent = note.content?.toString() || "";
-                  const content = await sanitizeHtml(stripQuotePrefix(rawContent));
+                  const content = await sanitizeHtml(
+                    stripQuotePrefix(rawContent),
+                  );
                   const published =
                     note.published?.toString() || new Date().toISOString();
 
@@ -583,7 +588,8 @@ if (!globalForFederation.federationInitialized) {
 
                     // Revalidate the video page to show the new quote comment
                     const { revalidatePath } = await import("next/cache");
-                    const videoId = (post as unknown as { video_id: number }).video_id;
+                    const videoId = (post as unknown as { video_id: number })
+                      .video_id;
                     revalidatePath(`/watch/${videoId}`);
                     console.log(
                       `🔄 [INBOX] Revalidated /watch/${videoId} to show new quote comment`,
