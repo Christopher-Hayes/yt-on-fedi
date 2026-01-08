@@ -34,10 +34,28 @@ export async function getComments(videoId: number): Promise<Reply[]> {
     // Get all replies for this post
     const replies = (await replyQueries.getByPostId.all(post.id)) as DbReply[];
 
-    return replies.map((reply) => ({
-      ...reply,
-      emojis: parseEmojis(reply.emojis_json),
-    }));
+    console.log(
+      "[commentActions] Raw replies from DB:",
+      replies.map((r) => ({
+        id: r.id,
+        emojis_json: r.emojis_json,
+        content_preview: r.content.substring(0, 50),
+      })),
+    );
+
+    return replies.map((reply) => {
+      const emojis = parseEmojis(reply.emojis_json);
+      console.log(
+        "[commentActions] Parsed emojis for reply",
+        reply.id,
+        ":",
+        emojis,
+      );
+      return {
+        ...reply,
+        emojis,
+      };
+    });
   } catch (error) {
     console.error("Error fetching comments:", error);
     const errorMessage =

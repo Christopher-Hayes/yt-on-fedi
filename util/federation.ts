@@ -584,9 +584,22 @@ if (!globalForFederation.federationInitialized) {
                   const tags: unknown[] = Array.isArray(noteTags)
                     ? noteTags
                     : [];
-                  const emojis = await extractCustomEmojis(tags);
+
+                  console.log(
+                    "📥 [INBOX] Quote - Extracting emojis from tags:",
+                    tags.length,
+                    "tags",
+                  );
+                  const emojis = await extractCustomEmojis(tags, ctx);
+                  console.log("📥 [INBOX] Quote - Extracted emojis:", emojis);
+
                   const emojisJson =
                     emojis.length > 0 ? JSON.stringify(emojis) : null;
+                  console.log(
+                    "📥 [INBOX] Quote - emojisJson to store:",
+                    emojisJson,
+                  );
+
                   const content = await sanitizeHtml(
                     stripLeadingSelfMention(
                       stripQuotePrefix(rawContent),
@@ -872,7 +885,15 @@ if (!globalForFederation.federationInitialized) {
         // Sanitize HTML content from federated sources to prevent XSS
         const noteTags = (note as { tag?: unknown[] }).tag;
         const tags: unknown[] = Array.isArray(noteTags) ? noteTags : [];
-        const emojis = await extractCustomEmojis(tags);
+
+        console.log(
+          "📥 [INBOX] Extracting emojis from tags:",
+          tags.length,
+          "tags",
+        );
+        const emojis = await extractCustomEmojis(tags, ctx);
+        console.log("📥 [INBOX] Extracted emojis:", emojis);
+
         const content = await sanitizeHtml(
           stripLeadingSelfMention(rawContent, user?.username),
         );
@@ -890,6 +911,7 @@ if (!globalForFederation.federationInitialized) {
 
         console.log("📥 [INBOX] Attempting to store reply in database...");
         const emojisJson = emojis.length > 0 ? JSON.stringify(emojis) : null;
+        console.log("📥 [INBOX] emojisJson to store:", emojisJson);
 
         // Store the reply in the database
         const result = await replyQueries.create.run(

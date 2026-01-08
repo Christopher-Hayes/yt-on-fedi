@@ -38,15 +38,28 @@ interface CommentCardProps {
 }
 
 export default function CommentCard({ reply }: CommentCardProps) {
-  const cleanedContent = useMemo(
-    () => stripLeadingMention(reply.content),
-    [reply.content],
-  );
+  const renderedContent = useMemo(() => {
+    const cleaned = stripLeadingMention(reply.content);
+    const emojis = reply.emojis ?? [];
 
-  const renderedContent = useMemo(
-    () => replaceCustomEmojis(cleanedContent, reply.emojis ?? []),
-    [cleanedContent, reply.emojis],
-  );
+    console.log("[CommentCard] Processing emojis:", {
+      replyId: reply.id,
+      emojiCount: emojis.length,
+      emojis: emojis.map((e) => ({ name: e.name, url: e.url })),
+      contentPreview: cleaned.substring(0, 100),
+    });
+
+    if (emojis.length === 0) {
+      return cleaned;
+    }
+
+    const result = replaceCustomEmojis(cleaned, emojis);
+    console.log(
+      "[CommentCard] Replacement result preview:",
+      result.substring(0, 200),
+    );
+    return result;
+  }, [reply.content, reply.emojis, reply.id]);
 
   return (
     <Card className="bg-secondary/40 border-secondary/40">
