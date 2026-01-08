@@ -32,7 +32,7 @@ import {
   type Follower,
   type Reply,
 } from "./databaseD1";
-import { processCustomEmojis } from "./emojiServer";
+import { extractCustomEmojis } from "./emoji";
 import { sanitizeHtml } from "./sanitize";
 
 // Mastodon prepends "RE:" when rendering quotes; strip that prefix so comments look clean
@@ -584,15 +584,14 @@ if (!globalForFederation.federationInitialized) {
                   const tags: unknown[] = Array.isArray(noteTags)
                     ? noteTags
                     : [];
-                  const contentWithoutEmoji = await sanitizeHtml(
+                  const emojis = await extractCustomEmojis(tags);
+                  const emojisJson =
+                    emojis.length > 0 ? JSON.stringify(emojis) : null;
+                  const content = await sanitizeHtml(
                     stripLeadingSelfMention(
                       stripQuotePrefix(rawContent),
                       user?.username,
                     ),
-                  );
-                  const content = await processCustomEmojis(
-                    contentWithoutEmoji,
-                    tags,
                   );
                   const published =
                     note.published?.toString() || new Date().toISOString();
@@ -608,6 +607,7 @@ if (!globalForFederation.federationInitialized) {
                       actorAvatarUrl,
                       actorUrl,
                       content,
+                      emojisJson,
                       published,
                     );
 
@@ -872,10 +872,10 @@ if (!globalForFederation.federationInitialized) {
         // Sanitize HTML content from federated sources to prevent XSS
         const noteTags = (note as { tag?: unknown[] }).tag;
         const tags: unknown[] = Array.isArray(noteTags) ? noteTags : [];
-        const contentWithoutEmoji = await sanitizeHtml(
+        const emojis = await extractCustomEmojis(tags);
+        const content = await sanitizeHtml(
           stripLeadingSelfMention(rawContent, user?.username),
         );
-        const content = await processCustomEmojis(contentWithoutEmoji, tags);
         const published =
           note.published?.toString() || new Date().toISOString();
 
@@ -888,7 +888,8 @@ if (!globalForFederation.federationInitialized) {
           return;
         }
 
-        console.log("📥 [INBOX] Attempting to store reply in database...");
+    console.log("📥 [INBOX] Attempting to store reply in database...");
+    const emojisJson = emojis.length > 0 ? JSON.stringify(emojis) : null;
 
         // Store the reply in the database
         const result = await replyQueries.create.run(
@@ -900,6 +901,7 @@ if (!globalForFederation.federationInitialized) {
           actorAvatarUrl,
           actorUrl,
           content,
+          emojisJson,
           published,
         );
 

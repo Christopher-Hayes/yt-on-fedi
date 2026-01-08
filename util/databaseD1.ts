@@ -128,6 +128,7 @@ export interface Reply {
   actor_avatar_url: string | null;
   actor_url: string;
   content: string;
+  emojis_json: string | null;
   published_at: string;
   created_at: string;
 }
@@ -329,6 +330,7 @@ export async function initDatabase(): Promise<void> {
       actor_avatar_url TEXT,
       actor_url TEXT NOT NULL,
       content TEXT NOT NULL,
+      emojis_json TEXT,
       published_at TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
@@ -654,8 +656,8 @@ export const subtitleQueries = {
 // Reply operations
 export const replyQueries = {
   create: createQueryExecutor(`
-    INSERT INTO replies (post_id, ap_id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_url, content, published_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO replies (post_id, ap_id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_url, content, emojis_json, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(ap_id) DO NOTHING
   `),
 

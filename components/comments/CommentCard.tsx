@@ -9,6 +9,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { RelativeTime } from "@/components/relativeTime";
+import { replaceCustomEmojis, type CustomEmoji } from "@/util/emoji";
 
 export interface Reply {
   id: number;
@@ -19,6 +20,7 @@ export interface Reply {
   actor_url: string;
   content: string;
   published_at: string;
+  emojis?: CustomEmoji[];
 }
 
 // Remove the leading fediverse mention (e.g., @videos) that precedes most replies
@@ -38,6 +40,11 @@ export default function CommentCard({ reply }: CommentCardProps) {
   const cleanedContent = useMemo(
     () => stripLeadingMention(reply.content),
     [reply.content],
+  );
+
+  const renderedContent = useMemo(
+    () => replaceCustomEmojis(cleanedContent, reply.emojis ?? []),
+    [cleanedContent, reply.emojis],
   );
 
   return (
@@ -75,7 +82,7 @@ export default function CommentCard({ reply }: CommentCardProps) {
         <div
           className="prose prose-sm dark:prose-invert max-w-none"
           // Content is already sanitized on the server when received
-          dangerouslySetInnerHTML={{ __html: cleanedContent }}
+          dangerouslySetInnerHTML={{ __html: renderedContent }}
         />
       </CardContent>
       <CardFooter>
