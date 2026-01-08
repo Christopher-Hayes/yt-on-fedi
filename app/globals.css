@@ -114,16 +114,9 @@ Creates an organic, hand-drawn style border that matches the design aesthetic
 /* Custom emoji styles */
 .inline-emoji {
   display: inline !important;
-  height: 1.2rem !important;
-  min-width: 1rem !important;
-  width: auto !important;
-  vertical-align: text-top !important;
-  margin: 0 0.1em !important;
-  border-radius: 2px;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
-  /* use sepia and grayscale filters to create a hand-drawn effect */
-  filter: sepia(0.8) grayscale(0.5);
+  height: 1.3rem;
+  border-radius: 3px;
+  margin-top: -0.3rem;
 }
 
 /* Ensure emojis scale properly in different contexts */

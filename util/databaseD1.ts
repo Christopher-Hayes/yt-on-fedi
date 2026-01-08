@@ -159,6 +159,14 @@ export interface QuoteAuthorization {
   created_at: string;
 }
 
+export interface EmojiCache {
+  id: number;
+  server: string;
+  shortcode: string;
+  image_url: string;
+  created_at: string;
+}
+
 /**
  * Helper to create a query executor
  */
@@ -362,6 +370,18 @@ export async function initDatabase(): Promise<void> {
     )
   `);
 
+  // Emoji cache table
+  await d1.exec(`
+    CREATE TABLE IF NOT EXISTS emoji_cache (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      server TEXT NOT NULL,
+      shortcode TEXT NOT NULL,
+      image_url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(server, shortcode)
+    )
+  `);
+
   // Create indexes
   await d1.exec(
     "CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status)",
@@ -392,6 +412,9 @@ export async function initDatabase(): Promise<void> {
   );
   await d1.exec(
     "CREATE INDEX IF NOT EXISTS idx_oauth_tokens_instance ON oauth_tokens(instance_url, username)",
+  );
+  await d1.exec(
+    "CREATE INDEX IF NOT EXISTS idx_emoji_cache_lookup ON emoji_cache(server, shortcode)",
   );
 
   // Create default user if not exists
@@ -738,6 +761,19 @@ export const quoteAuthQueries = {
   delete: createQueryExecutor(
     "DELETE FROM quote_authorizations WHERE stamp_id = ?",
   ),
+};
+
+// Emoji cache operations
+export const emojiCacheQueries = {
+  get: createQueryExecutor<EmojiCache>(
+    "SELECT * FROM emoji_cache WHERE server = ? AND shortcode = ?",
+  ),
+
+  create: createQueryExecutor(`
+    INSERT INTO emoji_cache (server, shortcode, image_url)
+    VALUES (?, ?, ?)
+    ON CONFLICT(server, shortcode) DO UPDATE SET image_url = excluded.image_url
+  `),
 };
 
 /**
