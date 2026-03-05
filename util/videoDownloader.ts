@@ -464,7 +464,10 @@ export async function downloadVideo(
       mergeOutputFormat: "mp4",
       noCheckCertificates: true,
       noWarnings: true,
-      addHeader: ["referer:youtube.com", "user-agent:googlebot"],
+      addHeader: [
+        "referer:youtube.com",
+        "user-agent:Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      ],
       ...getCookieOptions(),
       // Download subtitles (English only to avoid rate limits)
       writeSubs: true,
@@ -481,6 +484,21 @@ export async function downloadVideo(
 
     let lastProgress = 0;
     let progressBuffer = "";
+    // Throttle D1 progress updates: only write every 5% to avoid hammering the API
+    const PROGRESS_UPDATE_INTERVAL = 5;
+
+    function maybeUpdateProgress(rawPercent: number) {
+      const progress = Math.floor(rawPercent);
+      const bucket =
+        Math.floor(progress / PROGRESS_UPDATE_INTERVAL) *
+        PROGRESS_UPDATE_INTERVAL;
+      if (bucket !== lastProgress && progress >= 0 && progress <= 100) {
+        lastProgress = bucket;
+        videoQueries.updateProgress
+          .run(Math.floor(bucket * 0.2), videoId)
+          .catch((err: unknown) => console.warn("[progress update]", err));
+      }
+    }
 
     // Parse stdout for progress
     subprocess.stdout?.on("data", (data: Buffer) => {
@@ -495,17 +513,7 @@ export async function downloadVideo(
         // Example: [download]  45.2% of 123.45MiB at 1.23MiB/s ETA 00:30
         const progressMatch = line.match(/\[download\]\s+(\d+\.?\d*)%/);
         if (progressMatch) {
-          const progress = Math.floor(Number.parseFloat(progressMatch[1]));
-
-          // Only update if progress changed by at least 1%
-          // Download is 20% of total progress (0-20%)
-          if (progress !== lastProgress && progress >= 0 && progress <= 100) {
-            lastProgress = progress;
-            // Note: Fire and forget - don't await to avoid blocking progress updates
-            videoQueries.updateProgress
-              .run(Math.floor(progress * 0.2), videoId)
-              .catch(console.error);
-          }
+          maybeUpdateProgress(Number.parseFloat(progressMatch[1]));
         }
       }
     });
@@ -514,21 +522,10 @@ export async function downloadVideo(
     subprocess.stderr?.on("data", (data: Buffer) => {
       const output = data.toString();
 
-      const lines = output.split("\n");
-
-      for (const line of lines) {
+      for (const line of output.split("\n")) {
         const progressMatch = line.match(/\[download\]\s+(\d+\.?\d*)%/);
         if (progressMatch) {
-          const progress = Math.floor(Number.parseFloat(progressMatch[1]));
-
-          if (progress !== lastProgress && progress >= 0 && progress <= 100) {
-            lastProgress = progress;
-            // Download is 20% of total progress (0-20%)
-            // Note: Fire and forget - don't await to avoid blocking progress updates
-            videoQueries.updateProgress
-              .run(Math.floor(progress * 0.2), videoId)
-              .catch(console.error);
-          }
+          maybeUpdateProgress(Number.parseFloat(progressMatch[1]));
         }
       }
     });
@@ -723,8 +720,25 @@ export async function downloadVideo(
     }
   } catch (error) {
     console.error(`Error downloading video ${videoId}:`, error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
+
+    // Extract the most useful error message from execa/yt-dlp errors.
+    // execa errors carry `stderr` and `stdout` with the actual yt-dlp output.
+    let errorMessage = error instanceof Error ? error.message : "Unknown error";
+    if (error && typeof error === "object") {
+      const execaError = error as {
+        stderr?: string;
+        stdout?: string;
+        shortMessage?: string;
+      };
+      const ytdlpOutput = (execaError.stderr || execaError.stdout || "").trim();
+      if (ytdlpOutput) {
+        // Take the last 1000 chars to stay within DB limits while capturing the actual error
+        const trimmed = ytdlpOutput.slice(-1000);
+        errorMessage = `yt-dlp error:\n${trimmed}`;
+        console.error(`yt-dlp output:\n${ytdlpOutput}`);
+      }
+    }
+
     await videoQueries.updateStatus.run("error", errorMessage, videoId);
 
     // Clean up temporary file on error
